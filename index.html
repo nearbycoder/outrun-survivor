@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Outrun Survivor: a cop chase across a real map of America</title>
+<meta name="description" content="A free, open-source browser game. Outrun a growing swarm of cops down real interstates and make them wreck each other. Keyboard, mouse, controller or touch.">
+<meta name="theme-color" content="#101c17">
+<meta property="og:title" content="Outrun Survivor">
+<meta property="og:description" content="Every cop in the state is behind you. Make them hit each other. Free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://nearbycoder.github.io/outrun-survivor/media/share.jpg">
+<meta property="og:url" content="https://nearbycoder.github.io/outrun-survivor/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<noscript><style>.go-stage{background-image:url(./media/hero.jpg)}</style></noscript>
+</head>
+<body>
+<div class="go-stage" style="--still:url(./media/hero.jpg)" aria-hidden="true"><canvas id="chase"></canvas></div>
+<header class="bar"><a class="name" href="#top">Outrun Survivor</a><p class="tally" aria-hidden="true"><b>0</b><span>cops wrecked</span></p><nav><a href="#traps">Traps</a><a href="#map">Map</a><a href="#radio">Radio</a><a href="https://github.com/nearbycoder/outrun-survivor">GitHub</a><a class="btn sm" href="play/">Play</a></nav></header>
+
+<main id="top">
+<section class="hero" data-road=".74">
+  <h1><span>Outrun</span><span>Survivor</span></h1>
+  <p>Every cop in the state is behind you, and you don’t have a gun. Make them hit each other. Stay ahead until dawn.</p>
+  <div class="cta"><a class="btn big" href="play/">Play in your browser</a><span>Free. No download, no account.<br>Scroll down to floor it.</span></div>
+</section>
+
+<section class="beat right" data-road=".24">
+  <div class="sign amber"><h2>Cops only wreck when they hit another cop</h2><p>Bait a lunge, then brake. Thread a roadblock and let the pack behind you find it. Every pile-up is yours, and none of it is technically your fault.</p></div>
+</section>
+
+<section class="beat traps" id="traps" data-road=".82">
+  <div class="sign blue lead"><h2>Nine things to throw out the back</h2><p>Touch a sign to drop one on the cops behind this page.</p></div>
+  <div class="signs" id="signs"></div>
+</section>
+
+<section class="beat right" id="map" data-road=".14">
+  <div class="sign map"><h2>Start in any of 87 cities</h2><p>The lower 48 at 1:100, with real interstates and real route numbers. Cross a state line and you collect its plate.</p><canvas id="usa" role="img" aria-label="Map of the United States with interstates and 87 starting cities"></canvas><p class="pick" aria-live="polite">Pick a dot and you’re driving.</p></div>
+</section>
+
+<section class="beat" id="radio" data-road=".85">
+  <div class="sign brown radio"><h2>The radio is a cry for help</h2><p>Eight stations of original songs about the situation you’re in. Switch any time, even mid-explosion.</p><ol id="dial"></ol></div>
+</section>
+
+<section class="beat right" data-road=".16">
+  <div class="sign reel"><video muted loop playsinline preload="none" poster="./media/night.jpg" data-src="./media/night.mp4"></video><div><h2>Ten minutes to sunrise</h2><p>Sunset, dark, rain, helicopters, SWAT, a sheriff with a grudge, then dawn. Pick a trap or a part at every level and build something the highway patrol has no form for.</p></div></div>
+</section>
+
+<section class="beat wide" id="controls" data-road=".5">
+  <div class="sign ctl"><h2>Drive with whatever you’ve got</h2>
+  <div class="cols">
+    <div><h3>Keyboard and mouse</h3><dl><dt>Steer</dt><dd>A / D or arrows</dd><dt>Brake, reverse</dt><dd>S</dd><dt>Drift</dt><dd>Space</dd><dt>Nitro</dt><dd>Shift</dd><dt>Radio</dt><dd>Q / E</dd></dl></div>
+    <div><h3>Controller</h3><dl><dt>Steer</dt><dd>Left stick</dd><dt>Brake, reverse</dt><dd>LT</dd><dt>Drift</dt><dd>A or RB</dd><dt>Nitro</dt><dd>X or LB</dd><dt>Radio</dt><dd>D-pad up / down</dd></dl></div>
+    <div><h3>Touch screen</h3><dl><dt>Steer</dt><dd>Drag anywhere</dd><dt>Brake, reverse</dt><dd>BRAKE</dd><dt>Drift</dt><dd>DRIFT</dd><dt>Nitro</dt><dd>NITRO</dd><dt>Radio</dt><dd>Tap the station</dd></dl></div>
+  </div></div>
+</section>
+
+<section class="beat" data-road=".8">
+  <div class="sign src"><h2>Open source, and it all comes apart</h2><p>Three.js, no game engine. The cars, cities and roads are made in code, the simulation runs without a screen, and bots play full runs to tune the difficulty. MIT licensed.</p><pre><code>git clone https://github.com/nearbycoder/outrun-survivor
+cd outrun-survivor
+npm install && npm run dev</code></pre><a class="btn alt" href="https://github.com/nearbycoder/outrun-survivor">Read the code</a></div>
+</section>
+
+<section class="dawn" data-road=".74">
+  <h2>You made it<br>to dawn</h2><p class="score">Now do it with the wheel in your hands.</p><a class="btn big" href="play/">Play Outrun Survivor</a>
+  <footer>Map data from Natural Earth and the US Census Bureau, both public domain. Songs and voices are AI-generated. Not affiliated with any police department, for obvious reasons.</footer>
+</section>
+</main>
+<script type="module" src="./site/site.js"></script>
+</body>
+</html>

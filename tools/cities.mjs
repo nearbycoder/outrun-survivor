@@ -1,0 +1,23 @@
+// name, state, lat, lon, size (1 town .. 5 metropolis)
+export const CITIES = [
+  ['Los Angeles', 'CA', 34.05, -118.24, 5], ['San Diego', 'CA', 32.72, -117.1, 4], ['San Francisco', 'CA', 37.72, -122.35, 4],
+  ['Sacramento', 'CA', 38.58, -121.49, 3], ['Fresno', 'CA', 36.74, -119.9, 2], ['Barstow', 'CA', 34.9, -117.02, 1],
+  ['Las Vegas', 'NV', 36.17, -115.14, 4], ['Reno', 'NV', 39.53, -119.81, 2], ['Elko', 'NV', 40.83, -115.76, 1],
+  ['Phoenix', 'AZ', 33.45, -112.07, 4], ['Tucson', 'AZ', 32.22, -110.97, 2], ['Flagstaff', 'AZ', 35.2, -111.65, 1],
+  ['Salt Lake City', 'UT', 40.76, -111.89, 3], ['St. George', 'UT', 37.1, -113.58, 1], ['Moab', 'UT', 38.85, -109.6, 1],
+  ['Portland', 'OR', 45.52, -122.68, 3], ['Eugene', 'OR', 44.05, -123.09, 1], ['Seattle', 'WA', 47.61, -122.28, 4], ['Spokane', 'WA', 47.66, -117.43, 2],
+  ['Boise', 'ID', 43.62, -116.21, 2], ['Missoula', 'MT', 46.87, -113.99, 1], ['Billings', 'MT', 45.78, -108.5, 2],
+  ['Cheyenne', 'WY', 41.14, -104.82, 1], ['Casper', 'WY', 42.87, -106.31, 1], ['Denver', 'CO', 39.74, -104.99, 4], ['Grand Junction', 'CO', 39.06, -108.55, 1],
+  ['Albuquerque', 'NM', 35.08, -106.65, 3], ['Las Cruces', 'NM', 32.32, -106.76, 1], ['El Paso', 'TX', 31.78, -106.42, 3],
+  ['Dallas', 'TX', 32.78, -96.8, 5], ['Houston', 'TX', 29.76, -95.37, 5], ['San Antonio', 'TX', 29.42, -98.49, 4], ['Austin', 'TX', 30.27, -97.74, 3], ['Amarillo', 'TX', 35.2, -101.83, 2],
+  ['Oklahoma City', 'OK', 35.47, -97.52, 3], ['Tulsa', 'OK', 36.15, -95.99, 2], ['Wichita', 'KS', 37.69, -97.34, 2], ['Kansas City', 'MO', 39.1, -94.58, 3], ['St. Louis', 'MO', 38.63, -90.22, 4],
+  ['Omaha', 'NE', 41.26, -96.0, 2], ['Des Moines', 'IA', 41.59, -93.62, 2], ['Sioux Falls', 'SD', 43.55, -96.73, 1], ['Rapid City', 'SD', 44.08, -103.23, 1],
+  ['Fargo', 'ND', 46.88, -96.82, 1], ['Bismarck', 'ND', 46.81, -100.78, 1], ['Minneapolis', 'MN', 44.98, -93.27, 4], ['Milwaukee', 'WI', 43.04, -87.98, 3], ['Madison', 'WI', 43.07, -89.4, 1],
+  ['Chicago', 'IL', 41.85, -87.72, 5], ['Indianapolis', 'IN', 39.77, -86.16, 3], ['Detroit', 'MI', 42.35, -83.1, 4], ['Columbus', 'OH', 39.96, -83.0, 3], ['Cleveland', 'OH', 41.45, -81.69, 3], ['Cincinnati', 'OH', 39.15, -84.5, 3],
+  ['Louisville', 'KY', 38.25, -85.74, 2], ['Nashville', 'TN', 36.16, -86.78, 3], ['Memphis', 'TN', 35.13, -89.98, 3], ['Knoxville', 'TN', 35.96, -83.92, 1],
+  ['Little Rock', 'AR', 34.75, -92.29, 2], ['Jackson', 'MS', 32.3, -90.18, 1], ['New Orleans', 'LA', 29.97, -90.09, 3], ['Baton Rouge', 'LA', 30.45, -91.15, 1], ['Birmingham', 'AL', 33.52, -86.8, 2], ['Mobile', 'AL', 30.7, -88.1, 1],
+  ['Atlanta', 'GA', 33.75, -84.39, 4], ['Savannah', 'GA', 32.08, -81.15, 1], ['Jacksonville', 'FL', 30.33, -81.66, 2], ['Orlando', 'FL', 28.54, -81.38, 3], ['Tampa', 'FL', 27.97, -82.4, 3], ['Miami', 'FL', 25.79, -80.24, 4],
+  ['Columbia', 'SC', 34.0, -81.03, 1], ['Charlotte', 'NC', 35.23, -80.84, 3], ['Raleigh', 'NC', 35.78, -78.64, 2], ['Richmond', 'VA', 37.54, -77.44, 2], ['Washington', 'DC', 38.91, -77.01, 4], ['Charleston', 'WV', 38.35, -81.63, 1],
+  ['Baltimore', 'MD', 39.3, -76.63, 3], ['Philadelphia', 'PA', 39.98, -75.17, 4], ['Pittsburgh', 'PA', 40.44, -79.99, 3], ['New York', 'NY', 40.74, -73.98, 5], ['Buffalo', 'NY', 42.88, -78.8, 2], ['Albany', 'NY', 42.65, -73.78, 1],
+  ['Hartford', 'CT', 41.77, -72.68, 1], ['Providence', 'RI', 41.82, -71.43, 1], ['Boston', 'MA', 42.35, -71.1, 4], ['Burlington', 'VT', 44.47, -73.15, 1], ['Portland', 'ME', 43.68, -70.31, 1],
+];
