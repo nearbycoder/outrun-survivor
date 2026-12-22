@@ -35,12 +35,21 @@ test('chunks rebuild identically and do not leak', () => {
   assert.equal(snap(), a); assert.equal(n.grid.size, cells); assert.equal(n.nodes.size, nodes);
 });
 
-test('car: accelerates, brakes, corners and drifts', () => {
+test('car: accelerates and brakes', () => {
   const o = { top: 38, power: 17 };
   const c = drive(makeCar(o), { steer: 0, throttle: 1, brake: 0 }, 6); assert.ok(c.vz > 34 && c.vz < 42, `top speed ${c.vz}`);
   const b = drive({ ...c }, { steer: 0, throttle: 0, brake: 1 }, 1.7); assert.ok(b.vz < 2, `still doing ${b.vz}`);
-  const slip = (k) => Math.abs(Math.atan2(k.vx, k.vz) - k.h), t = drive({ ...c }, { steer: 1, throttle: 1, brake: 0 }, 0.8), d = drive({ ...c }, { steer: 1, throttle: 1, brake: 0, drift: true }, 0.8);
-  assert.ok(t.h > 0.4 && slip(t) < 0.3, 'grip turn holds its line'); assert.ok(slip(d) > 0.5, 'handbrake breaks the rear loose');
+});
+
+test('player car: grips unless drift is held, and drifts without spinning out', () => {
+  const slip = (k) => Math.abs(Math.atan2(k.vx * Math.cos(k.h) - k.vz * Math.sin(k.h), k.vx * Math.sin(k.h) + k.vz * Math.cos(k.h))), hero = (vz) => makeCar({ kind: 'player', hero: true, drift: 0, driftT: 0, recover: 0, top: 38, power: 17, grip: 1.08, mass: 1.15, vz });
+  for (const v of [16, 25, 38]) {
+    const g = hero(v), d = hero(v); let gs = 0, ds = 0;
+    for (let t = 0; t < 1; t += 0.05) { drive(g, { steer: 1, throttle: 1, brake: 0 }, 0.05); drive(d, { steer: 1, throttle: 1, brake: 0, drift: true }, 0.05); gs = Math.max(gs, slip(g)); ds = Math.max(ds, slip(d)); }
+    assert.ok(gs < 0.04, `slid ${gs} rad at ${v} m/s with no drift button`); assert.ok(ds > 0.4 && ds < 0.9, `drift angle ${ds} at ${v}`);
+    const path = (k) => Math.atan2(k.vx, k.vz); assert.ok(path(d) > path(g) * 1.1, 'drifting turns tighter'); assert.ok(Math.hypot(d.vx, d.vz) > v * 0.85, 'and keeps its speed');
+    drive(d, { steer: 0, throttle: 1, brake: 0 }, 0.6); assert.ok(slip(d) < 0.03 && Math.abs(d.w) < 0.1, 'straightens up on release');
+  }
 });
 
 test('collisions conserve momentum', () => {
@@ -58,7 +67,20 @@ test('nothing but another cop can wreck a cop', () => {
   }
   const w = new World({ seed: 3 }); quiet(w);
   const mk = (z) => { const c = makeCop('cruiser', { x: w.player.x, y: w.player.y, z: w.player.z + z }, 0, 0, 38); w.cops.push(c); return c; }, a = mk(300), b = mk(304); a.vz = 25;
-  w.collisions(); assert.equal(w.kills, 2, 'two cops at speed wreck each other'); assert.ok(a.dead && b.dead);
+  w.collisions(); assert.equal(w.kills, 0, 'no points for a crash the player had no part in');
+  a.z = b.z - 4; a.vz = 25; b.vz = 0; a.hot = 1;
+  w.collisions(); assert.equal(w.kills, 2, 'two cops in the chase wreck each other'); assert.ok(a.dead && b.dead);
+});
+
+test('a dodged side slam takes out the cop on the far side', () => {
+  let hits = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const w = new World({ seed, city: 'Dallas' }); quiet(w); w.traps = {}; const P = w.player, s = Math.sin(P.h), c = Math.cos(P.h);
+    for (const q of [-1, 1]) { const k = makeCop('cruiser', { x: P.x + c * q * 4.8, y: P.y, z: P.z - s * q * 4.8 }, P.h, 20, 38); k.edge = P.edge; k.s = P.s; k.lungeCool = q < 0 ? 0.6 : 99; w.cops.push(k); }
+    for (let t = 0; t < 8 && !w.kills; t += DT) { P.hp = 100; w.spawnT = w.trafficT = 1e9; const duck = w.cops.some((k) => k.wind > 0 || k.lunge > 0); w.update(DT, { steer: 0, throttle: duck ? 0 : 0.55, brake: duck ? 1 : 0 }); }
+    if (w.kills) hits++;
+  }
+  assert.ok(hits >= 4, `worked ${hits} times out of 6`);
 });
 
 test('every trap has five levels and a valid evolution; slots are enforced', () => {

@@ -20,7 +20,7 @@ const COPC = ['#15171b', '#eef1f3', '#eef1f3', '#0b1016', '#9aa4ad'];
 
 class App {
   constructor() {
-    const s = load(); this.data = { city: 'Los Angeles', paint: 0, states: [], best: 0, ...s, set: { master: 1, music: 0.7, sfx: 0.8, engine: 0.8, siren: 0.7, mute: false, gfx: 'auto', custom: {}, fps: false, radio: 'score', steering: 'wheel', autoGas: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, rumble: true, ...s.set } }; this.set = this.data.set;
+    const s = load(); this.data = { city: 'Los Angeles', paint: 0, states: [], best: 0, ...s, set: { master: 1, music: 0.7, sfx: 0.8, engine: 0.8, siren: 0.7, mute: false, gfx: 'auto', custom: {}, fps: false, radio: 'score', steering: 'wheel', autoGas: true, help: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, rumble: true, ...s.set } }; this.set = this.data.set;
     this.canvas = document.getElementById('view'); this.stage = new Stage(this.canvas); this.fx = new FX(this.stage.scene); this.views = new Views(this.stage, this.fx); this.input = new Input(this.set); this.audio = new Audio(this.set); this.hud = new HUD(document.getElementById('ui'), this);
     this.audio.radio.onChange = () => this.hud.radio(); this.input.bind(this.canvas); this.input.onDevice = () => { document.body.dataset.device = this.input.device; this.hud.how(); if (this.state === 'play') this.hud.live(true); }; this.input.onAction = (c) => this.action(c); document.body.dataset.device = this.input.device;
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => this.audio.unlock()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.audio.ctx?.suspend(); } else this.audio.ctx?.resume(); }); addEventListener('resize', () => this.hud.redraw?.());
@@ -36,7 +36,7 @@ class App {
     this.state = 'title'; const cs = ['Las Vegas', 'Miami', 'Los Angeles', 'Denver', 'New York', 'St. Louis']; this.world({ seed: 1 + ((Math.random() * 1e6) | 0), city: cs[(Math.random() * cs.length) | 0], attract: true }); this.w.time = this.embed ? 260 : 55; if (this.embed) for (const k of ['oil', 'oil', 'barrel', 'barrel', 'emp', 'cable', 'cable']) this.w.take(k); this.w.take('barrel'); this.w.take('oil'); this.w.take('magnet');
     this.hud.live(false); this.input.active = false; this.stage.focus = this.embed ? null : { span: 60, dx: -7, dz: 7 }; if (this.embed) { this.hud.hide(); document.body.classList.add('embed'); } else this.hud.title(this.data, (c) => this.begin(c)); this.audio.music('title');
   }
-  begin(city) { this.audio.unlock(); this.audio.play('ui_click', 0.6); this.city = city; this.world({ seed: Q.has('seed') ? +Q.get('seed') : 1 + ((Math.random() * 1e9) | 0), city }); this.state = 'play'; this.stage.focus = null; this.hud.hide(); this.hud.c = {}; this.hud.live(true); this.input.active = true; this.overT = 0; this.audio.music('chase_1'); this.canvas.focus(); if (Q.has('t')) this.w.time = +Q.get('t'); }
+  begin(city) { this.audio.unlock(); this.audio.play('ui_click', 0.6); this.city = city; this.world({ seed: Q.has('seed') ? +Q.get('seed') : 1 + ((Math.random() * 1e9) | 0), city }); this.state = 'play'; this.stage.focus = null; this.hud.hide(); this.hud.c = {}; this.hud.live(true); this.input.active = true; this.overT = 0; this.tip = 7; this.audio.music('chase_1'); this.canvas.focus(); if (Q.has('t')) this.w.time = +Q.get('t'); }
   action(c) {
     const s = this.state;
     if (c === 'blur') return this.pause();
@@ -66,10 +66,12 @@ class App {
       case 'land': if (e.c === P) { A('land', Math.min(0.8, 0.25 + e.v / 26), 1, 0.2); this.shake(Math.min(0.4, e.v / 34)); this.input.rumble(0.6, 0.2, 130); } if (dist(e, P) < 50) for (let i = 0; i < 5; i++) fx.puff(e.x, e.y + 0.3, e.z, 1.8, 0.35, 0.65, 0.8); break;
       case 'airtime': at(P, `Air ${e.s.toFixed(1)}s`, 'good'); break;
       case 'near': at(e, 'Close call', 'good'); break;
+      case 'driftboost': at(P, e.big ? 'Big drift boost' : 'Drift boost', e.big ? 'big' : 'good'); A('nitro', e.big ? 0.5 : 0.3, e.big ? 1 : 1.2, 0.2); this.input.rumble(0.5, 0.4, e.big ? 200 : 110); this.data.drifts = (this.data.drifts || 0) + 1; this.save(); break;
+      case 'shove': at(e, 'Shoved', 'good'); fx.sparks(e.x, e.y + 0.6, e.z, 14, 11); break;
       case 'lunge': fx.ring(e.c.x, e.c.y, e.c.z, 4, '#ffffff', 0.25); break;
       case 'spin': A('tire_screech', 0.22 * far(e.c), 1.1, 0.25); break; case 'pop': fx.sparks(e.c.x, e.c.y + 0.3, e.c.z, 6, 6); fx.puff(e.c.x, e.c.y + 0.4, e.c.z, 1.6, 0.4, 0.8); break;
       case 'boom': fx.explode(e.x, e.y, e.z, 1.5); fx.ring(e.x, e.y, e.z, e.r, '#ffb060', 0.45); stage.boom(e.x, e.y, e.z, 1.6); A('explosion', far(e), rv(), 0.05, pan(e)); this.shake(0.5 * far(e)); break;
-      case 'trap': if (e.id !== 'cable') A({ oil: 'oil', barrel: 'bump' }[e.id] || e.id, e.id === 'smoke' ? 0.28 : 0.45, rv(), 0.3); else A('cable', 0.4, rv(), 0.2); if (e.id === 'emp') { stage.post.shock(e.x, e.y, e.z, e.r * 1.2, 1); fx.ring(e.x, e.y, e.z, e.r, '#6fc4ff', 0.6); fx.ring(e.x, e.y, e.z, e.r * 0.7, '#b9e4ff', 0.45); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; fx.spark.add(e.x, e.y + 1, e.z, Math.cos(a) * e.r * 1.6, Math.random() * 3, Math.sin(a) * e.r * 1.6, 0.5, 0.9, 0.2, 1, 0.8, 2, 4.2); } } if (e.id === 'horn') for (let i = 0; i < 3; i++) setTimeout(() => fx.ring(P.x, P.y, P.z, e.r, '#fff0c8', 0.35), i * 90); if (e.id === 'smoke') for (let i = 0; i < 8; i++) fx.puff(e.x, e.y + 0.6, e.z, 4, 0.55, 0.75, 1.6); break;
+      case 'trap': if (e.id !== 'cable') A({ oil: 'oil', barrel: 'bump' }[e.id] || e.id, { smoke: 0.28, oil: 0.9, horn: 0.3 }[e.id] || 0.45, rv(), 0.3); else A('cable', 0.4, rv(), 0.2); if (e.id === 'emp') { stage.post.shock(e.x, e.y, e.z, e.r * 1.2, 1); fx.ring(e.x, e.y, e.z, e.r, '#6fc4ff', 0.6); fx.ring(e.x, e.y, e.z, e.r * 0.7, '#b9e4ff', 0.45); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; fx.spark.add(e.x, e.y + 1, e.z, Math.cos(a) * e.r * 1.6, Math.random() * 3, Math.sin(a) * e.r * 1.6, 0.5, 0.9, 0.2, 1, 0.8, 2, 4.2); } } if (e.id === 'horn') for (let i = 0; i < 3; i++) setTimeout(() => fx.ring(P.x, P.y, P.z, e.r, '#fff0c8', 0.35), i * 90); if (e.id === 'smoke') for (let i = 0; i < 8; i++) fx.puff(e.x, e.y + 0.6, e.z, 4, 0.55, 0.75, 1.6); break;
       case 'cash': A('cash', 0.2, 0.95 + Math.min(0.5, (this.cashT = (this.cashT || 0) + 0.035)), 0.045); break;
       case 'salvage': at(P, `+${e.v} body`, 'good'); A('pickup', 0.45); break;
       case 'pickup': { const N = { repair: ['Repaired', '+30 body'], nitro: ['Nitro', '+60'], vacuum: ['Cash vacuum', 'Every bundle in range'], jammer: ['Scanner jammer', 'All engines dead for 4 seconds'] }[e.kind]; hud.toast(...N, 'blue'); A(e.kind === 'jammer' ? 'emp' : 'pickup', 0.6); if (e.kind === 'jammer') fx.ring(P.x, P.y, P.z, 110, '#c78bff', 0.8); break; }
@@ -98,6 +100,8 @@ class App {
       if (this.state === 'title') { w.update(dt, botInput(w)); if (w.time > (this.embed ? 400 : 175)) w.time = this.embed ? 260 : 60; if (w.pending) w.pending = 0; } else w.update(dt, Q.has('bot') ? botInput(w) : inp);
       this.events(); this.scenery.update(w.player.x, w.player.z); U.uTime.value += dt; stage.setDay(this.state === 'title' ? (Q.has('day') ? +Q.get('day') : 0.06) : w.won ? 1 : Math.min(1, w.time / DAWN)); this.views.update(w, dt); this.fx.update(dt, stage); stage.follow(w.player, dt);
     }
+    // Teach the drift button until it has been used a few times.
+    if (this.state === 'play' && !w.over && (this.data.drifts || 0) < 3 && w.time > (this.tip || 7)) { this.tip = w.time + 24; const d = this.input.device; hud.toast(`${d === 'touch' ? 'Hold DRIFT' : d === 'pad' ? 'Hold A' : 'Hold Space'} and steer to drift`, 'Let go for a boost. Your tail knocks cops aside.', 'blue'); }
     if (this.dawnT > 0 && (this.dawnT -= raw) <= 0 && this.state === 'play') this.audio.music('chase_3');
     if (this.state === 'play' || this.state === 'over') hud.update(w, raw);
     this.audio.frame(w, raw, this.state === 'play' && !w.over);

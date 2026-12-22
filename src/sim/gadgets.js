@@ -1,6 +1,8 @@
 import { trapStats } from './upgrades.js';
 import { clamp } from './rng.js';
 
+// Traps work on cops who are in the chase. Ones left behind do not farm points off screen.
+const inPlay = (c) => c.kind !== 'cop' || c.dead || c.hot > 0 || c.pd < 48;
 const within = (g, c, r) => { const dx = c.x - g.x, dz = c.z - g.z; return Math.abs(c.y - g.y) < 3 && dx * dx + dz * dz < r * r; };
 
 export function fireTraps(w, dt) {
@@ -62,7 +64,7 @@ export function blast(w, x, y, z, r, f, hurt = 0) {
   w.events.push({ t: 'boom', x, y, z, r });
   for (const c of [...w.cops, ...w.traffic]) {
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
-    if (d > r + c.hl || Math.abs(c.y - y) > 5 || c.loop) continue;
+    if (d > r + c.hl || Math.abs(c.y - y) > 5 || c.loop || !inPlay(c)) continue;
     const k = (f * clamp(1.25 - d / (r + 2), 0.35, 1)) / Math.sqrt(c.mass), u = d > 0.3 ? [dx / d, dz / d] : [1, 0];
     c.vx += u[0] * k; c.vz += u[1] * k; c.vy = Math.max(c.vy, k * 0.42); c.air = true; c.w += (w.rand() - 0.5) * 9; c.rollV += (w.rand() - 0.5) * k * 0.35;
     c.launched = 1.5; c.wind = 0; c.parked = false; c.spin = Math.max(c.spin || 0, 1.3);
@@ -80,30 +82,30 @@ export function updateGadgets(w, dt) {
     g.t += dt;
     let gone = g.t > g.life;
     if (g.type === 'oil') {
-      for (const c of w.cops) if (!c.dead && !c.air && !c.loop && !g.seen.has(c) && within(g, c, g.r)) {
+      for (const c of w.cops) if (inPlay(c) && !c.dead && !c.air && !c.loop && !g.seen.has(c) && within(g, c, g.r)) {
         g.seen.add(c); c.wind = 0;
         if (c.type === 'boss') { c.spin = 0.5; continue; }
         c.spin = 1.7; c.w = (w.rand() < 0.5 ? -1 : 1) * (3.5 + w.rand() * 3); w.events.push({ t: 'spin', c });
       }
     } else if (g.type === 'spikes') {
       const s = Math.sin(g.h), k = Math.cos(g.h);
-      for (const c of w.cops) if (!c.dead && !c.air && !c.loop && !g.seen.has(c) && Math.abs(c.y - g.y) < 2) {
+      for (const c of w.cops) if (inPlay(c) && !c.dead && !c.air && !c.loop && !g.seen.has(c) && Math.abs(c.y - g.y) < 2) {
         const dx = c.x - g.x, dz = c.z - g.z;
         if (Math.abs(dx * s + dz * k) < 2.2 && Math.abs(dx * k - dz * s) < g.w + 0.8) { g.seen.add(c); c.tires = g.dur; c.w += (w.rand() - 0.5) * 5; w.events.push({ t: 'pop', c }); }
       }
     } else if (g.type === 'smoke') {
       const r = g.r * Math.min(1, 0.4 + g.t * 2);
-      if (g.t < g.life * 0.85) for (const c of w.cops) if (!c.dead && within(g, c, r)) { c.blind = Math.max(c.blind, 1.1); c.wind = 0; }
+      if (g.t < g.life * 0.85) for (const c of w.cops) if (inPlay(c) && !c.dead && within(g, c, r)) { c.blind = Math.max(c.blind, 1.1); c.wind = 0; }
     } else if (g.type === 'barrel') {
       const f = Math.exp(-1.2 * dt);
       g.x += g.vx * dt; g.z += g.vz * dt; g.vx *= f; g.vz *= f;
       const H = w.net.probe(g.x, g.z, g.y, 0.6);
       if (!H.inside && H.found) { g.x = H.px; g.z = H.pz; g.vx *= -0.4; g.vz *= -0.4; } else if (H.inside) g.y = H.y;
       let hit = g.t > 3.2;
-      if (g.t > g.fuse) for (const c of w.cops) if (!c.dead && within(g, c, g.r * 0.45)) hit = true;
+      if (g.t > g.fuse) for (const c of w.cops) if (inPlay(c) && !c.dead && within(g, c, g.r * 0.45)) hit = true;
       if (hit) { gone = true; blast(w, g.x, g.y, g.z, g.r, g.f); }
     } else if (g.type === 'magnet') {
-      for (const c of w.cops) if (!c.loop && within(g, c, g.r)) {
+      for (const c of w.cops) if (inPlay(c) && !c.loop && within(g, c, g.r)) {
         const dx = g.x - c.x, dz = g.z - c.z, d = Math.max(2.5, Math.hypot(dx, dz)), k = g.f * (c.type === 'boss' ? 0.3 : 1);
         c.vx += (dx / d) * k * dt - c.vx * 1.7 * dt; c.vz += (dz / d) * k * dt - c.vz * 1.7 * dt; c.grab = 0.3; c.wind = 0;
       }

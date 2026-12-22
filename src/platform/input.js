@@ -11,6 +11,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && (this.active || e.code !== 'Tab')) { if (!(e.target instanceof HTMLButtonElement && e.code === 'Space' && !this.active)) e.preventDefault(); }
+      if (e.repeat && !this.active && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault(); // still holding drift: do not press the menu button
       if (!e.repeat) { this.keys.add(e.code); this.use('keys'); this.action(e.code); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; this.action('blur'); });
@@ -60,7 +61,7 @@ export class Input {
     // Digital keys get a short ramp so taps make small corrections.
     this.steer = analog ? steer : this.steer + clamp(steer - this.steer, -dt * (steer ? 6.5 : 11), dt * (steer ? 6.5 : 11));
     if (brake > 0) gas = 0;
-    S.steer = this.steer; S.throttle = gas; S.brake = brake; S.drift = drift; S.nitro = nitro; return S;
+    S.steer = this.steer; S.throttle = gas; S.brake = brake; S.drift = drift; S.nitro = nitro; S.guide = this.set.help; return S;
   }
   rumble(strong, weak, ms) { if (this.set.rumble && this.device === 'pad') this.gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => {}); else if (this.set.rumble && this.device === 'touch' && strong > 0.4) navigator.vibrate?.(Math.min(60, ms / 3)); }
 }

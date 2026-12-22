@@ -33,7 +33,8 @@ export function stepCar(c, inp, dt, net, events) {
   const sp = Math.abs(vf);
   c.thr = inp.throttle; c.brk = inp.brake;
 
-  if (!c.air && !c.tumble) {
+  if (c.hero && !c.air && !c.tumble) { stepHero(c, inp, dt, vf, vl); vf = HV.f; vl = HV.l; }
+  else if (!c.air && !c.tumble) {
     const mu = c.grip * GRAV, boost = inp.boost || 1;
     // Never ask the front tyres for much more than they can give at this speed.
     const lim = Math.min(c.steerMax, Math.atan((L * mu) / Math.max(30, vf * vf)) + 0.13);
@@ -92,6 +93,49 @@ export function stepCar(c, inp, dt, net, events) {
   c.h = wrapAngle(c.h + c.w * dt);
   c.x += c.vx * dt; c.z += c.vz * dt;
   contact(c, dt, net, events);
+}
+
+// The player's car: same mass, power and tyres, but with stability control. It
+// goes exactly where it is pointed until the drift button is held; then the tail
+// steps out to a held angle, the car turns tighter, and `drift` / `driftT` record
+// which way and how long for the exit boost.
+const HV = { f: 0, l: 0 };
+function stepHero(c, inp, dt, vf, vl) {
+  const mu = c.grip * GRAV, boost = inp.boost || 1, top = c.top * boost, v = Math.hypot(vf, vl), steer = inp.steer;
+  const beta = v > 3 ? -Math.atan2(vl, vf) : 0; // how far the nose leads the direction of travel
+  let ax = inp.throttle * c.power * boost * clamp(1.08 - (vf / top) ** 2, -0.6, 1), ay;
+  if (vf > top) ax = -Math.min(8, (vf - top) * 1.2);
+  if (inp.brake > 0) ax = vf > 1.5 ? -inp.brake * c.brakeP : -inp.brake * 11 * clamp(1 + vf / 13, 0, 1);
+  ax -= Math.sign(vf) * (0.35 + 0.0016 * vf * vf);
+
+  if (!inp.drift || v < 9 || vf < 2) { if (c.drift) c.recover = 0.5; c.drift = 0; }
+  else if (!c.drift && Math.abs(steer) > 0.2) { c.drift = Math.sign(steer); c.driftT = 0; }
+
+  if (c.drift) {
+    const d = c.drift, k = steer * d, want = d * (0.42 + 0.26 * k);
+    const turn = d * clamp(0.5 + 0.6 * k, -0.1, 1.1) * Math.min(2.7, (mu * 1.6) / v);
+    c.w += (turn + (want - beta) * 7 - c.w) * Math.min(1, 12 * dt);
+    const nv = Math.max(0, v + (ax - 4.5) * dt), a = Math.atan2(vl, vf) + turn * dt;
+    vf = nv * Math.cos(a); vl = nv * Math.sin(a); ay = turn * v;
+    c.driftT += dt * Math.min(1, Math.abs(beta) / 0.3);
+    if (k < -0.4 && Math.abs(beta) < 0.2) { c.drift = -d; } // flick it the other way
+    c.steer += clamp(clamp(-beta, -0.6, 0.6) - c.steer, -7 * dt, 7 * dt);
+    c.slip = 0.45 + Math.abs(beta);
+  } else {
+    const sp = Math.abs(vf), yaw = Math.min(2.6, sp * 0.3, (mu * 1.25) / Math.max(6, sp));
+    const want = (steer * yaw + clamp(inp.guide || 0, -yaw, yaw) * (1 - Math.min(1, Math.abs(steer) * 1.4))) * (vf < 0 ? -1 : 1);
+    c.w += (want - c.w) * Math.min(1, 12 * dt);
+    const g = mu * 1.75 * dt;
+    vl += clamp(-vl, -g, g);
+    if (c.recover > 0) { c.recover -= dt; vf = Math.sqrt(Math.max(0, v * v - vl * vl)); } // coming out of a drift keeps its speed
+    vf += (ax - Math.abs(c.w * vf) * 0.05) * dt; ay = c.w * vf;
+    c.steer += clamp(clamp((c.w * L * 1.6) / Math.max(4, sp), -0.6, 0.6) - c.steer, -7 * dt, 7 * dt);
+    c.slip = Math.max(0, Math.abs(vl) - 2.5) * 0.12 + (inp.brake > 0.8 && vf > 12 ? 0.4 : 0) + (inp.throttle > 0.9 && vf >= 0 && vf < 3 ? 0.4 : 0);
+  }
+  c.ax += (ax - c.ax) * Math.min(1, 9 * dt);
+  spring(c, 'roll', 'rollV', clamp(ay * 0.0045, -0.15, 0.15), dt);
+  spring(c, 'pitch', 'pitchV', clamp(-ax * 0.0045, -0.08, 0.1), dt);
+  HV.f = vf; HV.l = vl;
 }
 
 function spring(c, p, v, target, dt) {

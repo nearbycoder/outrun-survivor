@@ -3,7 +3,7 @@ import { icon, shield } from './icons.js';
 import { drawUSA, cityNear, plate } from './usmap.js';
 import { CITIES, STATES } from '../sim/usa.js';
 import { TRAPS, MODS, MAX_LEVEL } from '../sim/upgrades.js';
-import { DAWN } from '../sim/world.js';
+import { DAWN, DRIFT } from '../sim/world.js';
 import { CAM_YAW } from '../render/materials.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
@@ -20,7 +20,7 @@ export class HUD {
   <div class="tl"><div class="lvl"></div><div class="nums"><b class="score">0</b><span><em class="kills">0</em> wrecked</span></div></div>
   <div class="tc"><div class="clock"><small>DAWN IN</small><b>10:00</b></div><div class="stars" aria-label="Heat"></div></div>
   <div class="tr"><button class="mini" aria-label="Open map"><canvas width="184" height="184"></canvas></button><div class="where"><b></b><span></span></div></div>
-  <div class="bc"><div class="speed"><b>0</b><small>MPH</small></div><div class="bars"><div class="bar hp"><i></i><span>BODY</span></div><div class="bar no"><i></i><span>NITRO</span></div></div></div>
+  <div class="bc"><div class="speed"><b>0</b><small>MPH</small></div><div class="bars"><div class="bar hp"><i></i><span>BODY</span></div><div class="bar no"><i></i><span>NITRO</span></div><div class="bar dr"><i></i><span>DRIFT</span><kbd></kbd></div></div></div>
   <div class="traps"></div>
   <div class="bust" hidden><span>BUSTED</span><i></i><small>Keep moving</small></div>
   <div class="combo" hidden></div>
@@ -33,7 +33,7 @@ export class HUD {
 <div class="vig" aria-hidden="true"></div>
 <div class="screen" hidden></div>`;
     const q = (s) => root.querySelector(s);
-    this.e = { hud: q('.hud'), xp: q('.xp i'), lvl: q('.lvl'), score: q('.score'), kills: q('.kills'), clock: q('.clock b'), clockL: q('.clock small'), stars: q('.stars'), mini: q('.mini canvas'), whereB: q('.where b'), whereS: q('.where span'), mph: q('.speed b'), hp: q('.hp i'), hpb: q('.hp'), no: q('.no i'), nob: q('.no'), traps: q('.traps'), bust: q('.bust'), bustI: q('.bust i'), combo: q('.combo'), toasts: q('.toasts'), floats: q('.floats'), touch: q('.touch'), stick: q('.stick'), knob: q('.stick i'), vig: q('.vig'), screen: q('.screen') };
+    this.e = { hud: q('.hud'), xp: q('.xp i'), lvl: q('.lvl'), score: q('.score'), kills: q('.kills'), clock: q('.clock b'), clockL: q('.clock small'), stars: q('.stars'), mini: q('.mini canvas'), whereB: q('.where b'), whereS: q('.where span'), mph: q('.speed b'), hp: q('.hp i'), hpb: q('.hp'), no: q('.no i'), nob: q('.no'), dr: q('.dr i'), drb: q('.dr'), drk: q('.dr kbd'), tbd: q('.tb.drift'), traps: q('.traps'), bust: q('.bust'), bustI: q('.bust i'), combo: q('.combo'), toasts: q('.toasts'), floats: q('.floats'), touch: q('.touch'), stick: q('.stick'), knob: q('.stick i'), vig: q('.vig'), screen: q('.screen') };
     q('.mini').onclick = () => app.toggleMap(); q('.pausebtn').onclick = () => app.pause(); this.rd = q('.radio'); this.rd.onclick = () => app.tune(1);
     for (const n of ['nitro', 'drift', 'brake']) app.input.button(q(`.tb.${n}`), n);
     this.mx = this.e.mini.getContext('2d'); this.toastQ = []; this.sel = 0; this.hurt = 0;
@@ -50,6 +50,8 @@ export class HUD {
     this.e.xp.style.transform = `scaleX(${Math.min(1, w.xp / w.xpNeed())})`;
     if (this.c.st !== w.stars) { this.c.st = w.stars; this.e.stars.innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < w.stars ? 'on' : ''}">★</i>`).join(''); this.e.stars.setAttribute('aria-label', `Heat ${w.stars} of 6`); }
     const h = P.hp / P.hpMax; this.e.hp.style.transform = `scaleX(${h})`; this.e.hpb.classList.toggle('low', h < 0.3); this.e.no.style.transform = `scaleX(${P.nitro / P.nitroMax})`; this.e.nob.classList.toggle('on', P.boosting);
+    const dk = P.drift ? Math.min(1, P.driftT / DRIFT[1]) : 0, dl = !P.drift ? '' : P.driftT > DRIFT[1] ? 'b2' : P.driftT > DRIFT[0] ? 'b1' : 'b0'; this.e.dr.style.transform = `scaleX(${dk})`; this.txt('drk', { touch: '', pad: 'A' }[this.app.input.device] ?? 'Space');
+    if (this.c.dl !== dl) { this.c.dl = dl; this.e.drb.className = `bar dr ${dl}`; this.e.tbd.classList.remove('b0', 'b1', 'b2'); if (dl) this.e.tbd.classList.add(dl); }
     const st = w.stateIdx >= 0 ? STATES[w.stateIdx].name : '', rt = P.edge?.route; this.txt('whereB', w.city ? w.city.name : rt ? `Interstate ${rt}` : 'Back roads'); this.txt('whereS', st);
     const b = w.busted > 0.02; if (this.e.bust.hidden === b) this.e.bust.hidden = !b; if (b) this.e.bustI.style.transform = `scaleX(${Math.min(1, w.busted)})`;
     if (w.combo >= 3) { this.e.combo.hidden = false; if (this.c.cb !== w.combo) { this.c.cb = w.combo; this.e.combo.innerHTML = `<b>${w.combo}</b><span>car pile-up</span>`; this.e.combo.style.animation = 'none'; void this.e.combo.offsetWidth; this.e.combo.style.animation = ''; } } else if (!this.e.combo.hidden) { this.e.combo.hidden = true; this.c.cb = 0; }
@@ -124,7 +126,7 @@ export class HUD {
   choose(list, level, done) {
     const s = this.show(`<h2>Next exit, level ${level}</h2><div class="cards">${list.map((c, i) => `
 <button class="sign ${c.kind}" data-nav style="--d:${i * 55}ms"><span class="tab">${c.kind === 'evo' ? 'EVOLUTION' : c.kind === 'bonus' ? 'BONUS' : c.level === 1 ? 'NEW' : `LEVEL ${c.level}`}</span><span class="ic">${icon(c.icon)}</span><b>${c.name}</b><p>${c.text}</p>${c.evoWith && c.level === 1 ? `<small>Evolves with ${c.evoWith}</small>` : c.from ? `<small>Replaces ${c.from}</small>` : ''}</button>`).join('')}</div>`, 'choose');
-    let ok = false; setTimeout(() => (ok = true), 260); // ignore the button you were already mashing
+    let ok = false; setTimeout(() => (ok = true), 450); // ignore the button you were already mashing
     s.querySelectorAll('.sign').forEach((b, i) => (b.onclick = () => ok && done(list[i].id))); this.focus(0);
   }
   map(w, close) {
@@ -140,7 +142,7 @@ export class HUD {
     const s = this.show(`<div class="panel wide"><h2>Settings</h2><div class="setcols">
 <section><h3>Graphics</h3>${se('gfx', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['custom', 'Custom']])}${rg('res', 'Resolution', 0.5, 1.5)}${se('shadows', 'Shadows', [[0, 'Off'], [1, 'Low'], [2, 'High'], [3, 'Ultra']])}${sw('reflect', 'Wet road reflections')}${sw('shade', 'Contact shading')}${sw('bloom', 'Glow')}${sw('lens', 'Shockwaves and speed blur')}${sw('rain', 'Rain')}${rg('particles', 'Smoke and debris', 0.2, 1, 0.1)}${sw('fps', 'Show frame rate')}</section>
 <section><h3>Sound</h3>${se('radio', 'Radio', STATIONS.map((t) => [t.id, t.id === 'off' ? 'Off' : `${t.freq} ${t.name}`]))}${rg('master', 'Master')}${rg('music', 'Music')}${rg('sfx', 'Effects')}${rg('engine', 'Engine')}${rg('siren', 'Sirens')}${sw('mute', 'Mute everything')}</section>
-<section><h3>Driving</h3>${se('steering', 'Steering', [['wheel', 'Left and right'], ['point', 'Go where I push']])}${sw('autoGas', 'Automatic gas')}${sw('shake', 'Screen shake')}${sw('rumble', 'Rumble')}</section></div><button class="go" data-nav data-back>Done</button></div>`, 'pausev setv');
+<section><h3>Driving</h3>${se('steering', 'Steering', [['wheel', 'Left and right'], ['point', 'Go where I push']])}${sw('autoGas', 'Automatic gas')}${sw('help', 'Steering help')}${sw('shake', 'Screen shake')}${sw('rumble', 'Rumble')}</section></div><button class="go" data-nav data-back>Done</button></div>`, 'pausev setv');
     const els = [...s.querySelectorAll('[data-k]')], paint = () => els.forEach((i) => { const v = val(i.dataset.k); if (i.type === 'checkbox') i.checked = !!v; else i.value = v; const o = i.parentNode.querySelector('output'); if (o) o.textContent = `${Math.round(v * 100)}%`; });
     for (const i of els) i.oninput = () => {
       const k = i.dataset.k, v = i.type === 'checkbox' ? i.checked : i.type === 'range' || k === 'shadows' ? +i.value : i.value;

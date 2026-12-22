@@ -2,13 +2,13 @@ import { clamp, hash, mulberry, setSeed, wrapAngle } from './rng.js';
 import { RoadNet, clearRoadCache } from './roads.js';
 import { CITIES, PIECES, STATES, stateAt, cityAt, urban } from './usa.js';
 import { makeCar, stepCar, collide, GRAV } from './vehicle.js';
-import { COPS, makeCop, copInput, helpless } from './cops.js';
+import { COPS, makeCop, copInput, helpless, earned, formUp } from './cops.js';
 import { MODS, TRAPS, rollChoices, trapStats } from './upgrades.js';
 import { fireTraps, updateGadgets, blast } from './gadgets.js';
 
 export const DAWN = 600;         // seconds to survive
 export const HEAT_STEP = 100;    // seconds per star
-export const TUNE = { dmg: 0.33, ramp: 0.45 }; // damage scale at the start, and how much it grows
+export const TUNE = { dmg: 0.145, ramp: 0.31 }; // damage scale at the start, and how much it grows
 const BASE_TOP = 38;
 const MAX_COPS = 80;
 export const MILES = 100 / 1609.34; // map metres -> miles at 1:100
@@ -33,7 +33,7 @@ export class World {
     this.busted = 0; this.over = null; this.won = false;
     this.states = []; this.stateIdx = -1; this.city = null; this.cities = new Set();
     this.route = []; this.routeT = 0;
-    this.spawnT = 1.5; this.surge = 0; this.stars = 1; this.nextBoss = 180; this.nextBlock = 45; this.nextHeli = 250; this.trafficT = 0; this.flowT = 0; this.netT = 0; this.stateT = 0;
+    this.spawnT = 1.5; this.surge = 0; this.stars = 1; this.nextBoss = 180; this.nextBlock = 45; this.nextHeli = 250; this.trafficT = 0; this.flowT = 0; this.netT = 0; this.stateT = 0; this.formT = 0; this.lungeT = 0;
     this.stats = { dmg: {}, wrecks: {}, near: 0, air: 0, loops: 0 };
 
     const C = CITIES.find((c) => c.name === city) || CITIES[0];
@@ -44,8 +44,8 @@ export class World {
     if (Math.sin(h) * -a[0] + Math.cos(h) * -a[1] < 0) h += Math.PI; // face the middle of the country
     this.net.ensure(a[0], a[1], 3);
     this.player = makeCar({
-      kind: 'player', x: a[0], z: a[1], y: 9, h: wrapAngle(h), vx: Math.sin(h) * 20, vz: Math.cos(h) * 20, lastX: a[0], lastY: 9, lastZ: a[1],
-      hl: 2.45, hw: 1.08, mass: 1.15, grip: 1.08, hp: 100, hpMax: 100, armor: 0, regen: 0, nitro: 60, nitroMax: 100, nitroRegen: 2.5, boosting: false,
+      kind: 'player', hero: true, drift: 0, driftT: 0, recover: 0, kick: 0, x: a[0], z: a[1], y: 9, h: wrapAngle(h), vx: Math.sin(h) * 20, vz: Math.cos(h) * 20, lastX: a[0], lastY: 9, lastZ: a[1],
+      hl: 2.45, hw: 1.08, mass: 1.4, grip: 1.08, hp: 100, hpMax: 100, armor: 0, regen: 0, nitro: 60, nitroMax: 100, nitroRegen: 2.5, boosting: false,
       topMul: 1, accMul: 1, gripMul: 1, reach: 6.5, cdMul: 1, areaMul: 1, xpMul: 1, iframe: 0, spun: 0,
     });
     this.flow = null;
@@ -152,7 +152,7 @@ export class World {
   }
 
   // ---- director ----------------------------------------------------------
-  targetCops() { const m = this.time / 60; return Math.min(MAX_COPS, Math.round(3 + m * 5.2 + m * m * 0.3 + this.surge)); }
+  targetCops() { const m = this.time / 60; return Math.min(MAX_COPS, Math.round(6 + m * 5.4 + m * m * 0.3 + this.surge)); }
   pickType() {
     const m = this.time / 60, r = this.rand();
     if (m > 4.5 && r < Math.min(0.16, (m - 4) * 0.03)) return 'swat';
@@ -206,7 +206,7 @@ export class World {
     const live = this.cops.reduce((n, c) => n + (!c.dead && !c.parked ? 1 : 0), 0);
     this.spawnT -= dt;
     if (this.spawnT <= 0 && live < this.targetCops()) {
-      const pack = this.time > 60 && this.rand() < 0.4 ? 2 + ((this.rand() * Math.min(5, this.stars + 1)) | 0) : 1;
+      const pack = this.time > 20 && this.rand() < 0.4 ? 2 + ((this.rand() * Math.min(5, this.stars + 1)) | 0) : 1;
       for (let q = 0; q < pack; q++) this.spawnCop(this.pickType());
       this.spawnT = clamp(1.5 - this.time / 210, 0.2, 1.5);
     }
@@ -226,13 +226,13 @@ export class World {
       if (H.leave && H.t > 48) this.heli = null;
       H.drop -= dt;
       if (H.drop <= 0 && !H.leave && Math.hypot(H.x - P.x, H.z - P.z) < 30) {
-        H.drop = Math.max(2.2, 4.6 - this.time / 250);
+        H.drop = Math.max(2.4, 5.4 - this.time / 200);
         const T = 1.35, j = 5, x = P.x + P.vx * T * 0.92 + (this.rand() - 0.5) * j, z = P.z + P.vz * T * 0.92 + (this.rand() - 0.5) * j;
         const p = this.net.probe(x, z, P.y, 1), ok = p.inside || p.found;
         this.bombs.push({ x: ok && !p.inside ? p.px : x, y: p.inside ? p.y : P.surface, z: ok && !p.inside ? p.pz : z, t: 0, T, r: 9, hx: H.x, hy: H.y, hz: H.z });
       }
     }
-    for (let q = this.bombs.length - 1; q >= 0; q--) { const b = this.bombs[q]; b.t += dt; if (b.t >= b.T) { this.bombs.splice(q, 1); blast(this, b.x, b.y, b.z, b.r, 17, 13); } }
+    for (let q = this.bombs.length - 1; q >= 0; q--) { const b = this.bombs[q]; b.t += dt; if (b.t >= b.T) { this.bombs.splice(q, 1); blast(this, b.x, b.y, b.z, b.r, 17, 7); } }
   }
 
   // ---- traffic -----------------------------------------------------------
@@ -287,16 +287,16 @@ export class World {
     this.stats.wrecks[c.type] = (this.stats.wrecks[c.type] || 0) + 1;
     const mult = 1 + Math.min(this.combo - 1, 19) * 0.15;
     this.score += Math.round(c.d.score * mult);
-    for (let v = c.d.xp + (this.combo >= 5 ? 1 : 0); v > 0;) { const u = v >= 5 ? 5 : 1; v -= u; const a = this.rand() * 6.28; this.orbs.push({ x: c.x, y: c.y + 1, y0: c.y + 0.4, z: c.z, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, vy: 8, t: -this.rand() * 0.25, v: u }); }
-    if (this.kills % 40 === 0) this.orbs.push({ x: c.x, y: c.y + 1, y0: c.y + 0.4, z: c.z, vx: 0, vz: 0, vy: 9, t: -0.2, v: 0, heal: 14 }); // salvage
+    for (let v = c.d.xp * 2 + (this.combo >= 5 ? 1 : 0); v > 0;) { const u = v >= 5 ? 5 : 1; v -= u; const a = this.rand() * 6.28; this.orbs.push({ x: c.x, y: c.y + 1, y0: c.y + 0.4, z: c.z, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, vy: 8, t: -this.rand() * 0.25, v: u }); }
+    if (this.kills % 20 === 0) this.orbs.push({ x: c.x, y: c.y + 1, y0: c.y + 0.4, z: c.z, vx: 0, vz: 0, vy: 9, t: -0.2, v: 0, heal: 14 }); // salvage
     if (c.type === 'boss') { this.pending += 2; this.heal(30); }
     this.events.push({ t: 'wreck', c, x: c.x, y: c.y, z: c.z, combo: this.combo, mult, type: c.type });
   }
   crash(a, b, v, x, z) {
     // Cop on cop. Two cars under control can trade paint; one that has lost it
     // is a missile.
-    const need = helpless(a) || helpless(b) ? 3.6 : 8.5;
-    if (v < need) return;
+    const need = helpless(a) || helpless(b) ? 3 : 6.5;
+    if (v < need || !((a.dead && b.dead) || earned(a) || earned(b))) return;
     this.events.push({ t: 'crash', x, y: Math.max(a.y, b.y) + 0.6, z, v });
     for (const [c, o] of [[a, b], [b, a]]) {
       const k = v * Math.min(1.6, Math.sqrt(o.mass / c.mass));
@@ -314,13 +314,17 @@ export class World {
       for (let j = i + 1; j < C.length; j++) {
         const b = C[j];
         if (Math.abs(a.x - b.x) > 9 || Math.abs(a.z - b.z) > 9 || (a.dead && b.dead && a.life < 4 && b.life < 4)) continue;
+        // Late arrivals nudge old wrecks out of the way instead of joining them.
+        const w = a.dead && !b.dead && !earned(b) ? a : b.dead && !a.dead && !earned(a) ? b : null, m = w && w.mass;
+        if (w) w.mass *= 0.2;
         const h = collide(a, b);
+        if (w) w.mass = m;
         if (h && h.v > 0) this.crash(a, b, h.v, h.x, h.z);
       }
       for (const b of T) {
         if (Math.abs(a.x - b.x) > 9 || Math.abs(a.z - b.z) > 9) continue;
         const h = collide(a, b);
-        if (h && h.v > 6) { if (!a.dead && a.type !== 'boss' && a.type !== 'swat') a.spin = 0.9; b.spin = 2; b.life = b.life || 7; a.wind = 0; this.events.push({ t: 'crash', x: h.x, y: a.y + 0.6, z: h.z, v: h.v }); }
+        if (h && h.v > 6) { if (!a.dead && a.hot > 0 && a.type !== 'boss' && a.type !== 'swat') a.spin = 0.9; b.spin = 2; b.life = b.life || 7; a.wind = 0; this.events.push({ t: 'crash', x: h.x, y: a.y + 0.6, z: h.z, v: h.v }); }
       }
       this.touch(P, a);
     }
@@ -329,12 +333,22 @@ export class World {
   touch(P, c) {
     const dx = c.x - P.x, dz = c.z - P.z;
     if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return;
-    const rv = Math.hypot(c.vx - P.vx, c.vz - P.vz), h = P.loop || c.loop ? null : collide(P, c);
+    const rv = Math.hypot(c.vx - P.vx, c.vz - P.vz), m = c.mass, i = c.inertia;
+    if (c.dead) { c.mass = Math.min(m, 1.4) * 0.16; c.inertia = i * 0.5; } // wrecks get ploughed aside, never pin the car
+    const h = P.loop || c.loop ? null : collide(P, c);
+    c.mass = m; c.inertia = i;
     if (h) {
       c.touched = 1;
+      // Swing the tail or hit the nitro and it is the cop who gets shoved.
+      const shove = (P.drift || P.boosting) && c.kind === 'cop' && !c.dead;
+      if (shove && !(c.shoved > this.time)) {
+        const d = Math.hypot(dx, dz) || 1, k = (P.boosting ? 11 : 9) / Math.sqrt(c.mass), g = Math.sign(dx * Math.cos(P.h) - dz * Math.sin(P.h)) || 1;
+        c.shoved = this.time + 0.6; c.vx += (dx / d) * k; c.vz += (dz / d) * k; c.w += g * 3; c.hot = 3; c.wind = 0; c.parked = false;
+        c.spin = Math.max(c.spin, c.type === 'boss' ? 0.3 : c.type === 'swat' ? 0.6 : 1.1); this.score += 50; this.events.push({ t: 'shove', x: c.x, y: c.y, z: c.z, c });
+      }
       if (h.v > 2.5) this.events.push({ t: 'ram', x: h.x, y: P.y + 0.6, z: h.z, v: h.v, c });
       if (h.v > 3.2 && P.iframe <= 0 && !this.over) {
-        const ram = c.kind === 'cop' ? (c.dead ? 0.5 : c.d.ram) : 0.55;
+        const ram = c.kind === 'cop' ? (c.dead ? 0.25 : c.d.ram * (shove ? 0.3 : 1)) : 0.55;
         this.hurt(clamp((h.v - 2) * 0.8, 1.5, 14) * ram * (TUNE.dmg + TUNE.ramp * Math.min(1, this.time / 480)), c.kind === 'civ' ? 'traffic' : c.dead ? 'wreckage' : c.type); P.iframe = 0.35;
       }
       if (c.kind === 'civ' && h.v > 5) { c.spin = 2; c.life = c.life || 7; }
@@ -344,6 +358,18 @@ export class World {
     // Threading the needle refills nitro.
     if (c.touched > 0) { c.touched -= 0.02; return; }
     if (rv > 11 && !c.dead && !c.nearT && !P.air && Math.hypot(dx, dz) < 3.7 && Math.abs(c.y - P.y) < 1.5) { c.nearT = 1.6; P.nitro = Math.min(P.nitroMax, P.nitro + 7); this.score += 50; this.stats.near++; this.events.push({ t: 'near', x: c.x, y: c.y, z: c.z }); }
+  }
+
+  // Steering help: with the wheel let go, the car settles along the road ahead.
+  guide() {
+    const P = this.player, e = P.edge;
+    if (!e || e.dead || P.inNode || P.loop || P.air) return 0;
+    const dir = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1, v = Math.hypot(P.vx, P.vz);
+    const p = this.net.walk(e, P.s, dir, 4 + v * 0.3, (n, f) => this.net.straightest(n, f));
+    const err = wrapAngle(Math.atan2(p.tx * p.dir, p.tz * p.dir) - P.h);
+    if (Math.abs(err) > 0.75) return 0;
+    const edge = clamp((Math.abs(P.lat) - e.hw + 3.4) / 2.4, 0, 1) * Math.sign(P.lat) * dir * 0.16; // ease off the rail
+    return (err + edge) * 5;
   }
 
   // ---- main step ---------------------------------------------------------
@@ -366,12 +392,15 @@ export class World {
     if (P.iframe > 0) P.iframe -= dt;
     P.hp = Math.min(P.hpMax, P.hp + P.regen * dt);
     const v = Math.hypot(P.vx, P.vz);
-    P.boosting = !this.over && input.nitro && P.nitro > 0.5 && !P.air && (P.boosting || P.nitro > 6);
-    P.nitro = clamp(P.nitro + (P.boosting ? -30 : P.nitroRegen + (P.slip > 0.4 ? 7 : 0)) * dt, 0, P.nitroMax);
+    P.burn = !this.over && input.nitro && P.nitro > 0.5 && !P.air && (P.burn || P.nitro > 6);
+    if (P.kick > 0) P.kick -= dt;
+    P.boosting = P.burn || (P.kick > 0 && !this.over);
+    P.nitro = clamp(P.nitro + (P.burn ? -30 : P.nitroRegen + (P.slip > 0.4 ? 7 : 0)) * dt, 0, P.nitroMax);
     const out = this.over;
-    PIN.steer = out ? 0 : input.steer; PIN.throttle = out ? 0 : Math.max(P.boosting ? 1 : 0, input.throttle); PIN.brake = out ? 0.7 : input.brake; PIN.drift = !out && input.drift; PIN.boost = P.boosting ? 1.42 : 1;
-    const wasLoop = P.loop, ox = P.x, oz = P.z, air = P.airT;
+    PIN.steer = out ? 0 : input.steer; PIN.throttle = out ? 0 : Math.max(P.boosting ? 1 : 0, input.throttle); PIN.brake = out ? 0.7 : input.brake; PIN.drift = !out && input.drift; PIN.boost = P.boosting ? 1.42 : 1; PIN.guide = input.guide === false ? 0 : this.guide();
+    const wasLoop = P.loop, ox = P.x, oz = P.z, air = P.airT, drift = P.drift;
     this.drive(P, PIN, dt);
+    if (drift && !P.drift && P.driftT > DRIFT[0] && !P.air && !out && v > 9) { const big = P.driftT > DRIFT[1]; P.kick = big ? 1.3 : 0.7; this.score += big ? 200 : 100; this.events.push({ t: 'driftboost', big }); }
     if (P.wall > 0.6 && P.wallN && !out) {
       // Help the nose off the rail instead of pinning the car there.
       const [nx, nz] = P.wallN, s = Math.sin(P.h), c = Math.cos(P.h), into = -(s * nx + c * nz);
@@ -383,13 +412,15 @@ export class World {
     this.score += v * dt * 0.4;
 
     // cops
+    this.lungeT -= dt;
+    if ((this.formT -= dt) <= 0) { this.formT = 0.2; formUp(this); }
     let crowd = 0;
     for (let q = this.cops.length - 1; q >= 0; q--) {
       const c = this.cops[q];
       if (c.nearT > 0) c.nearT = Math.max(0, c.nearT - dt);
       const i = copInput(c, this, dt);
       this.drive(c, i, dt);
-      const d = Math.hypot(c.x - P.x, c.z - P.z);
+      const d = (c.pd = Math.hypot(c.x - P.x, c.z - P.z));
       if (c.dead) { c.life -= dt; if (c.life <= 0) { this.events.push({ t: 'gone', x: c.x, y: c.y, z: c.z }); this.cops.splice(q, 1); continue; } }
       else if (d < 8.5 && !c.parked && c.stall <= 0 && Math.abs(c.y - P.y) < 2) crowd++;
       if (d > 235 || (d > 150 && (c.parked || (c.age > 12 && !c.los && c.type !== 'boss'))) || !c.edge || c.edge.dead) this.cops.splice(q, 1);
@@ -409,6 +440,7 @@ export class World {
     this.updateHeli(dt);
   }
 }
-const PIN = { steer: 0, throttle: 0, brake: 0, drift: false, boost: 1 };
+export const DRIFT = [0.55, 1.3]; // seconds of drifting for a boost, and for a big one
+const PIN = { guide: 0, steer: 0, throttle: 0, brake: 0, drift: false, boost: 1 };
 const CIV = { steer: 0, throttle: 0, brake: 0, drift: false, boost: 1 };
 export { COPS, TRAPS, MODS, STATES, GRAV };

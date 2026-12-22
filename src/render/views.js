@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ADD } from './materials.js';
 import { buildHero, buildCop, buildCiv, buildHeli, BARS, canvasTex } from './carModels.js';
+import { DRIFT } from '../sim/world.js';
 import { loopFrame } from '../sim/roads.js';
 import { ZERO } from './fx.js';
 import { clamp, wrapAngle } from '../sim/rng.js';
@@ -79,6 +80,8 @@ export class Views {
     u.tail.color.setRGB(...(P.brk > 0 ? [6, 0.35, 0.2] : [1.6, 0.1, 0.06])); u.head.color.setRGB(1 + night * 5, 0.95 + night * 4.4, 0.8 + night * 3.2);
     for (const f of u.flames) { f.visible = P.boosting; f.scale.set(1, 1, 0.7 + Math.random() * 0.7); }
     this.tyres(P, 'p', dt, 1);
+    // Drift sparks turn blue, then orange, as the exit boost builds.
+    if (P.drift && P.driftT > DRIFT[0] && Math.random() < dt * 60) for (const q of [-1, 1]) fx.sparks(P.x - Math.sin(P.h) * 1.7 + Math.cos(P.h) * q, P.y + 0.25, P.z - Math.cos(P.h) * 1.7 - Math.sin(P.h) * q, 2, 7, P.driftT > DRIFT[1] ? [4.5, 1.9, 0.4] : [0.6, 2.2, 5]);
     const hpf = P.hp / P.hpMax; if (hpf < 0.35 && Math.random() < dt * 34) { fx.puff(P.x + Math.sin(P.h) * 1.4, P.y + 1.1, P.z + Math.cos(P.h) * 1.4, 1.5, 0.5, hpf < 0.18 ? 0.1 : 0.3, 1.1, P.vx * 0.3, P.vz * 0.3); if (hpf < 0.18) fx.spark.add(P.x + Math.sin(P.h) * 1.3, P.y + 1, P.z + Math.cos(P.h) * 1.3, P.vx * 0.7, 3, P.vz * 0.7, 0.3, 1.2, 0.4, 1, 3, 1, 0.2); }
 
     // --- cops

@@ -21,12 +21,14 @@ A survivors-style car chase across a real map of America. You have a supercharge
 | --- | --- | --- | --- |
 | Steer | A/D, arrows, or hold left button | Left stick | Drag anywhere |
 | Brake, reverse | S | LT | BRAKE |
-| Drift | Space | A or RB | DRIFT |
+| Drift | Hold Space | Hold A or RB | Hold DRIFT |
 | Nitro | Shift | X or LB | NITRO |
 | Radio | Q / E | D-pad up / down | Tap the station |
 | Pause / map | Esc / Tab | Start / Select | Pause button |
 
-Gas is automatic; turn that off in Settings. Settings also has graphics presets (Auto steps down by itself on slower machines), individual effect toggles, and separate volumes for music, effects, engine and sirens.
+The car grips until you hold drift. Drifting turns tighter, and letting go gives a boost: blue sparks for a small one, orange for a big one. Swing the tail or fire the nitro into a cop to shove them at another.
+
+Gas is automatic and the car settles along the road when you let go of the wheel; turn either off in Settings. Settings also has graphics presets (Auto steps down by itself on slower machines), individual effect toggles, and separate volumes for music, effects, engine and sirens.
 
 ## Run it
 
@@ -51,6 +53,8 @@ Handy URL options for `/play/`: `?go` skips the menu, `?city=Denver`, `?seed=5`,
 Sounds are plain mp3s in `public/audio`. Replace a file to replace a sound; missing ones are skipped. Radio stations, lyrics and DJ lines live in `src/data/radio.json`; a station shows up once at least one of its songs exists in `public/audio/radio`.
 
 ## Credits
+
+Sound effects were made with [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) (Apache 2.0) and code in `tools/audio/sfx`; music with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT). Both ran locally. Prompts and seeds are in the `CREDITS.md` beside the files.
 
 Interstates from [Natural Earth](https://www.naturalearthdata.com/) and state outlines from the US Census Bureau via [us-atlas](https://github.com/topojson/us-atlas), both public domain data. Typeface: [Overpass](https://github.com/RedHatOfficial/Overpass), SIL OFL. Music, voices and some sound effects are AI-generated with open models on a local machine; see the `CREDITS.md` files in `public/audio`.
 
