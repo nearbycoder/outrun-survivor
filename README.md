@@ -54,7 +54,7 @@ Sounds are plain mp3s in `public/audio`. Replace a file to replace a sound; miss
 
 ## Credits
 
-Sound effects were made with [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) (Apache 2.0) and code in `tools/audio/sfx`; music with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT). Both ran locally. Prompts and seeds are in the `CREDITS.md` beside the files.
+Sound effects were made with [MOSS-SoundEffect v2](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) (Apache 2.0) and code in `tools/audio/sfx`; music with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT), including the sung radio songs; DJs and the police scanner with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). All of it ran locally. Prompts and seeds are in the `CREDITS.md` beside the files.
 
 Interstates from [Natural Earth](https://www.naturalearthdata.com/) and state outlines from the US Census Bureau via [us-atlas](https://github.com/topojson/us-atlas), both public domain data. Typeface: [Overpass](https://github.com/RedHatOfficial/Overpass), SIL OFL. Music, voices and some sound effects are AI-generated with open models on a local machine; see the `CREDITS.md` files in `public/audio`.
 
