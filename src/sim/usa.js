@@ -1,6 +1,6 @@
 // Geography queries over the compact USA map (see tools/build-map.mjs).
 import data from '../data/usa.json' with { type: 'json' };
-import { clamp, hash, noise2 } from './rng.js';
+import { clamp, hash, noise2, hyp, hyp3 } from './rng.js';
 
 export const usa = data;
 const ABBR = { Alabama: 'AL', Arizona: 'AZ', Arkansas: 'AR', California: 'CA', Colorado: 'CO', Connecticut: 'CT', Delaware: 'DE', 'District of Columbia': 'DC', Florida: 'FL', Georgia: 'GA', Idaho: 'ID', Illinois: 'IL', Indiana: 'IN', Iowa: 'IA', Kansas: 'KS', Kentucky: 'KY', Louisiana: 'LA', Maine: 'ME', Maryland: 'MD', Massachusetts: 'MA', Michigan: 'MI', Minnesota: 'MN', Mississippi: 'MS', Missouri: 'MO', Montana: 'MT', Nebraska: 'NE', Nevada: 'NV', 'New Hampshire': 'NH', 'New Jersey': 'NJ', 'New Mexico': 'NM', 'New York': 'NY', 'North Carolina': 'NC', 'North Dakota': 'ND', Ohio: 'OH', Oklahoma: 'OK', Oregon: 'OR', Pennsylvania: 'PA', 'Rhode Island': 'RI', 'South Carolina': 'SC', 'South Dakota': 'SD', Tennessee: 'TN', Texas: 'TX', Utah: 'UT', Vermont: 'VT', Virginia: 'VA', Washington: 'WA', 'West Virginia': 'WV', Wisconsin: 'WI', Wyoming: 'WY' };
@@ -68,7 +68,7 @@ export function cityAt(x, z) {
   for (const c of CITIES) {
     const dx = x - c.x, dz = z - c.z;
     if (Math.abs(dx) > c.r || Math.abs(dz) > c.r) continue;
-    const f = Math.hypot(dx, dz) / c.r;
+    const f = hyp(dx, dz) / c.r;
     if (f < bf) { bf = f; best = c; }
   }
   return best ? { city: best, u: 1 - bf } : null;
@@ -97,7 +97,7 @@ data.links.forEach(([a, b, name, flat], li) => {
     p = o;
   }
   const cum = [0];
-  for (let q = 1; q < p.length; q++) cum.push(cum[q - 1] + Math.hypot(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1]));
+  for (let q = 1; q < p.length; q++) cum.push(cum[q - 1] + hyp(p[q][0] - p[q - 1][0], p[q][1] - p[q - 1][1]));
   const len = cum[cum.length - 1], count = Math.max(1, Math.round(len / PIECE));
   let w = 0;
   const at = (s) => {
@@ -126,7 +126,7 @@ export function interstateDist(x, z, reach = 120) {
   const R = Math.ceil(reach / NB);
   for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
     const c = near.get(nk(x + i * NB, z + j * NB));
-    if (c) for (let q = 0; q < c.length; q += 2) { const d = Math.hypot(c[q] - x, c[q + 1] - z); if (d < best) best = d; }
+    if (c) for (let q = 0; q < c.length; q += 2) { const d = hyp(c[q] - x, c[q + 1] - z); if (d < best) best = d; }
   }
   return best;
 }

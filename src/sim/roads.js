@@ -6,7 +6,7 @@
 //     T-junctions and sweeping bends), a few carrying a hill or a loop-de-loop
 // Ramps join them. Everything derives from hash(i, j), so chunks can come and
 // go freely and always rebuild identically.
-import { hash, clamp, lerp, smooth } from './rng.js';
+import { hash, clamp, lerp, smooth, hyp, hyp3 } from './rng.js';
 import { PIECES, JUNCTIONS, land, urban, interstateDist } from './usa.js';
 
 export const G = 210;          // lattice spacing (m)
@@ -19,7 +19,7 @@ const STEP = 4;
 const CELL = 24;
 
 const even = (i, j) => ((i + j) & 1) === 0;
-const key = (cx, cz) => (cx + 40000) * 80001 + (cz + 40000);
+export const key = (cx, cz) => (cx + 16384) * 32768 + (cz + 16384); // fits a small int, so map lookups do not allocate
 
 const surfPos = (i, j) => ({
   x: (i + (hash(i, j, 1) - 0.5) * 0.34) * G,
@@ -51,7 +51,7 @@ const surfArms = (i, j) => memo(key(i, j) * 4 + 3, () => {
     const [a, b] = list.map((k) => d[k]);
     if (Math.abs(a[0] * b[0] + a[1] * b[1]) < 0.5) {
       // A corner: flow one road smoothly into the other.
-      const x = a[0] - b[0], z = a[1] - b[1], l = Math.hypot(x, z);
+      const x = a[0] - b[0], z = a[1] - b[1], l = hyp(x, z);
       d[list[0]] = [x / l, z / l];
       d[list[1]] = [-x / l, -z / l];
     }
@@ -74,7 +74,7 @@ export class RoadNet {
     this.grid = new Map();
     this.onEdge = null;       // (edge) => void, when an edge streams in
     this.onDropEdge = null;
-    this.hit = { inside: false, y: 0, edge: null, s: 0, lat: 0, tx: 0, tz: 1, nx: 0, nz: 0, px: 0, pz: 0, node: null };
+    this.hit = { /* fractions keep these stored as raw doubles */ inside: false, y: 0.5, edge: null, s: 0.5, lat: 0.5, tx: 0.5, tz: 0.5, nx: 0.5, nz: 0.5, px: 0.5, pz: 0.5, node: null };
   }
 
   node(id, x, y, z, r) {
@@ -135,7 +135,7 @@ export class RoadNet {
     const ci = Math.round(h.x / G), cj = Math.round(h.z / G), t = [e.tx[0], e.tz[0]], found = [];
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       if (!valid(i, j)) continue;
-      const arms = surfArms(i, j), s = surfPos(i, j), dx = s.x - h.x, dz = s.z - h.z, l = Math.hypot(dx, dz);
+      const arms = surfArms(i, j), s = surfPos(i, j), dx = s.x - h.x, dz = s.z - h.z, l = hyp(dx, dz);
       if (l < 80 || l > 205 || arms.list.length < 2) continue;
       const u = [dx / l, dz / l], c = u[0] * t[0] + u[1] * t[1];
       if (Math.abs(c) > 0.95) continue;
@@ -163,7 +163,7 @@ export class RoadNet {
   }
 
   addEdge(chunk, id, type, a, b, ta, tb, feature = null) {
-    const D = Math.hypot(b.x - a.x, b.z - a.z) * (type === 'ramp' ? 0.9 : 1.05);
+    const D = hyp(b.x - a.x, b.z - a.z) * (type === 'ramp' ? 0.9 : 1.05);
     const N = 64, pts = [];
     for (let q = 0; q <= N; q++) {
       const t = q / N, t2 = t * t, t3 = t2 * t;
@@ -174,7 +174,7 @@ export class RoadNet {
   }
   addCurve(chunk, id, type, a, b, pts, feature) {
     const N = pts.length - 1, fx = pts.map((p) => p[0]), fz = pts.map((p) => p[1]), fs = [0];
-    for (let q = 1; q <= N; q++) fs.push(fs[q - 1] + Math.hypot(fx[q] - fx[q - 1], fz[q] - fz[q - 1]));
+    for (let q = 1; q <= N; q++) fs.push(fs[q - 1] + hyp(fx[q] - fx[q - 1], fz[q] - fz[q - 1]));
     const len = fs[N], n = Math.max(2, Math.round(len / STEP)), ds = len / n;
     const e = {
       id, type, a, b, len, n, ds, hw: HALF[type], feature, loop: null, dead: false, route: '',
@@ -194,7 +194,7 @@ export class RoadNet {
     }
     for (let q = 0; q <= n; q++) {
       const p = Math.max(0, q - 1), r = Math.min(n, q + 1);
-      const dx = e.x[r] - e.x[p], dz = e.z[r] - e.z[p], l = Math.hypot(dx, dz);
+      const dx = e.x[r] - e.x[p], dz = e.z[r] - e.z[p], l = hyp(dx, dz);
       e.tx[q] = dx / l; e.tz[q] = dz / l;
     }
     if (feature === 'loop') {
@@ -260,7 +260,7 @@ export class RoadNet {
       if (it.node) {
         const n = it.node;
         if (n.y < lo || n.y > hi) continue;
-        const dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz), pen = d - (n.r - r);
+        const dx = x - n.x, dz = z - n.z, d = hyp(dx, dz), pen = d - (n.r - r);
         if (pen <= 0) {
           H.inside = true; H.node = n;
           if (n.y > H.y) H.y = n.y;
@@ -275,7 +275,7 @@ export class RoadNet {
       const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
       const sy = e.y[k] + (e.y[k + 1] - e.y[k]) * t;
       if (sy < lo || sy > hi) continue;
-      const dx = x - (ax + bx * t), dz = z - (az + bz * t), d = Math.hypot(dx, dz), pen = d - (e.hw - r);
+      const dx = x - (ax + bx * t), dz = z - (az + bz * t), d = hyp(dx, dz), pen = d - (e.hw - r);
       if (pen <= 0) {
         H.inside = true;
         if (sy > H.y) H.y = sy;
@@ -303,7 +303,7 @@ export class RoadNet {
       if (!c) continue;
       for (const it of c) {
         const a = it.node ? it.node.x : it.e.x[it.k], b = it.node ? it.node.z : it.e.z[it.k];
-        const d = Math.hypot(x - a, z - b) - (it.node ? it.node.r : it.e.hw);
+        const d = hyp(x - a, z - b) - (it.node ? it.node.r : it.e.hw);
         if (d < best) best = d;
       }
     }
@@ -316,7 +316,7 @@ export class RoadNet {
     if (!c) return false;
     for (const it of c) {
       if (it.node) {
-        if (it.node !== self && Math.abs(it.node.y - y) < 2 && Math.hypot(x - it.node.x, z - it.node.z) < it.node.r - inset) return true;
+        if (it.node !== self && Math.abs(it.node.y - y) < 2 && hyp(x - it.node.x, z - it.node.z) < it.node.r - inset) return true;
         continue;
       }
       const e = it.e, k = it.k;
@@ -324,7 +324,7 @@ export class RoadNet {
       const ax = e.x[k], az = e.z[k], bx = e.x[k + 1] - ax, bz = e.z[k + 1] - az;
       const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
       if (Math.abs(e.y[k] + (e.y[k + 1] - e.y[k]) * t - y) > 2) continue;
-      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < e.hw - inset) return true;
+      if (hyp(x - ax - bx * t, z - az - bz * t) < e.hw - inset) return true;
     }
     return false;
   }
@@ -388,7 +388,7 @@ export function armDir(e, node) {
   return e.a === node ? [e.tx[0], e.tz[0]] : [-e.tx[e.n], -e.tz[e.n]];
 }
 const neg = (v) => [-v[0], -v[1]];
-const norm = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
+const norm = (x, z) => { const l = hyp(x, z); return [x / l, z / l]; };
 
 // Position / orientation frame on a loop-de-loop. phi: 0 -> 2*PI.
 export function loopFrame(loop, phi, lat) {

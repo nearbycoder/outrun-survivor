@@ -1,11 +1,11 @@
 // A simple driver: follows the road, dodges what is ahead. Runs the title
 // screen and the headless balance report.
-import { clamp, wrapAngle, hash } from './rng.js';
+import { clamp, wrapAngle, hash, hyp, hyp3 } from './rng.js';
 
 export function botInput(w, skill = 1) {
   const P = w.player, o = { steer: 0, throttle: 1, brake: 0, drift: false, nitro: false };
   if (!P.edge || P.edge.dead || P.loop) return o;
-  const v = Math.hypot(P.vx, P.vz), dir = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1;
+  const v = hyp(P.vx, P.vz), dir = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1;
   const next = (n, from) => { const s = w.net.straightest(n, from), alt = n.edges.filter((e) => e !== from && e.len > 40 && e.type !== 'ramp'); return hash(Math.round(n.x), Math.round(n.z), 90 + (w.time / 60 | 0)) < 0.25 && alt.length ? alt[(hash(Math.round(n.x), Math.round(n.z), 91) * alt.length) | 0] : s; };
   const p = w.net.walk(P.edge, P.s, dir, 11 + v * 0.45, next), q = w.net.walk(P.edge, P.s, dir, 14 + v * 0.95, next);
   let ang = wrapAngle(Math.atan2(p.x - P.x, p.z - P.z) - P.h);

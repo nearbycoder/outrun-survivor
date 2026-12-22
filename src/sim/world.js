@@ -1,4 +1,4 @@
-import { clamp, hash, mulberry, setSeed, wrapAngle } from './rng.js';
+import { clamp, hash, mulberry, setSeed, wrapAngle, hyp, hyp3 } from './rng.js';
 import { RoadNet, clearRoadCache } from './roads.js';
 import { CITIES, PIECES, STATES, stateAt, cityAt, urban } from './usa.js';
 import { makeCar, stepCar, collide, GRAV } from './vehicle.js';
@@ -38,7 +38,7 @@ export class World {
 
     const C = CITIES.find((c) => c.name === city) || CITIES[0];
     let piece = PIECES[0], bd = 1e9;
-    for (const p of PIECES) { if (p.pts.length < 30) continue; const m = p.pts[p.pts.length >> 1], d = Math.hypot(m[0] - C.x, m[1] - C.z); if (d < bd) { bd = d; piece = p; } }
+    for (const p of PIECES) { if (p.pts.length < 30) continue; const m = p.pts[p.pts.length >> 1], d = hyp(m[0] - C.x, m[1] - C.z); if (d < bd) { bd = d; piece = p; } }
     const k = piece.pts.length >> 1, a = piece.pts[k], b = piece.pts[k + 1];
     let h = Math.atan2(b[0] - a[0], b[1] - a[1]);
     if (Math.sin(h) * -a[0] + Math.cos(h) * -a[1] < 0) h += Math.PI; // face the middle of the country
@@ -134,7 +134,7 @@ export class World {
     for (let q = this.orbs.length - 1; q >= 0; q--) {
       const o = this.orbs[q];
       o.t += dt;
-      const dx = P.x - o.x, dy = P.y + 0.6 - o.y, dz = P.z - o.z, d = Math.hypot(dx, dy, dz) || 1;
+      const dx = P.x - o.x, dy = P.y + 0.6 - o.y, dz = P.z - o.z, d = hyp3(dx, dy, dz) || 1;
       if (o.t < 0.45) { o.x += o.vx * dt; o.z += o.vz * dt; o.y += o.vy * dt; o.vy -= 20 * dt; if (o.y < o.y0) { o.y = o.y0; o.vy *= -0.4; } continue; }
       const m = Math.min(d, (30 + (o.t - 0.45) * 95) * dt);
       o.x += (dx / d) * m; o.y += (dy / d) * m; o.z += (dz / d) * m;
@@ -167,7 +167,7 @@ export class World {
     const pick = (n, from) => { const o = n.edges.filter((x) => x !== from); return o[(this.rand() * o.length) | 0]; };
     for (let tries = 0; tries < 5; tries++) {
       const p = this.net.walk(e, P.s, behind ? -fwd : fwd, 88 + this.rand() * 45, pick, (this.rand() - 0.5) * e.hw * 1.1);
-      if (Math.hypot(p.x - P.x, p.z - P.z) < 72 || (p.edge.loop && Math.abs(p.s - p.edge.loop.s) < 55)) continue;
+      if (hyp(p.x - P.x, p.z - P.z) < 72 || (p.edge.loop && Math.abs(p.s - p.edge.loop.s) < 55)) continue;
       if (!this.net.probe(p.x, p.z, p.y, 1.5).inside) continue;
       if (this.cops.some((c) => Math.abs(c.x - p.x) < 5 && Math.abs(c.z - p.z) < 6)) continue;
       return p;
@@ -177,7 +177,7 @@ export class World {
   spawnCop(type, behind = this.rand() < 0.78) {
     const p = this.spawnPoint(behind);
     if (!p) return null;
-    const P = this.player, h = Math.atan2(-p.tx * p.dir, -p.tz * p.dir), c = makeCop(type, p, h, behind ? Math.min(30, Math.hypot(P.vx, P.vz)) : 14, BASE_TOP * (1 + this.stars * 0.012));
+    const P = this.player, h = Math.atan2(-p.tx * p.dir, -p.tz * p.dir), c = makeCop(type, p, h, behind ? Math.min(30, hyp(P.vx, P.vz)) : 14, BASE_TOP * (1 + this.stars * 0.012));
     c.edge = p.edge; c.s = p.s; c.tx = p.tx; c.tz = p.tz;
     this.cops.push(c);
     return c;
@@ -188,7 +188,7 @@ export class World {
     const fwd = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1;
     const p = this.net.walk(e, P.s, fwd, 165, (n, f) => this.net.straightest(n, f));
     const q = p.edge;
-    if (p.s < 22 || p.s > q.len - 22 || (q.loop && Math.abs(p.s - q.loop.s) < 70) || q.feature === 'hill' || Math.hypot(p.x - P.x, p.z - P.z) < 90) return false;
+    if (p.s < 22 || p.s > q.len - 22 || (q.loop && Math.abs(p.s - q.loop.s) < 70) || q.feature === 'hill' || hyp(p.x - P.x, p.z - P.z) < 90) return false;
     const gapAt = (this.rand() - 0.5) * (q.hw * 2 - 9), gap = 3.6, h = Math.atan2(p.tx, p.tz) + Math.PI / 2;
     let n = 0;
     for (const row of this.time > 260 ? [0, 9] : [0]) for (let l = -q.hw + 2.6; l <= q.hw - 2.6; l += 5.6) {
@@ -222,10 +222,10 @@ export class World {
       const gx = H.leave ? H.x + 300 : P.x + P.vx * 0.5, gz = H.leave ? H.z - 200 : P.z + P.vz * 0.5 + 6;
       H.vx += clamp((gx - H.x) * 1.4 - H.vx * 1.6, -42, 42) * dt; H.vz += clamp((gz - H.z) * 1.4 - H.vz * 1.6, -42, 42) * dt;
       H.x += H.vx * dt; H.z += H.vz * dt; H.y += (P.y + 26 - H.y) * dt;
-      if (Math.hypot(H.vx, H.vz) > 3) H.h += wrapAngle(Math.atan2(H.vx, H.vz) - H.h) * Math.min(1, dt * 2.5);
+      if (hyp(H.vx, H.vz) > 3) H.h += wrapAngle(Math.atan2(H.vx, H.vz) - H.h) * Math.min(1, dt * 2.5);
       if (H.leave && H.t > 48) this.heli = null;
       H.drop -= dt;
-      if (H.drop <= 0 && !H.leave && Math.hypot(H.x - P.x, H.z - P.z) < 30) {
+      if (H.drop <= 0 && !H.leave && hyp(H.x - P.x, H.z - P.z) < 30) {
         H.drop = Math.max(2.4, 5.4 - this.time / 200);
         const T = 1.35, j = 5, x = P.x + P.vx * T * 0.92 + (this.rand() - 0.5) * j, z = P.z + P.vz * T * 0.92 + (this.rand() - 0.5) * j;
         const p = this.net.probe(x, z, P.y, 1), ok = p.inside || p.found;
@@ -251,7 +251,7 @@ export class World {
       }
     }
     for (let q = this.traffic.length - 1; q >= 0; q--) {
-      const c = this.traffic[q], d = Math.hypot(c.x - P.x, c.z - P.z);
+      const c = this.traffic[q], d = hyp(c.x - P.x, c.z - P.z);
       if (d > 190 || !c.edge || c.edge.dead || (c.life > 0 && (c.life -= dt) <= 0)) { this.traffic.splice(q, 1); continue; }
       if (c.spin > 0) c.spin -= dt;
       const i = CIV; i.steer = 0; i.throttle = 0; i.brake = 0; i.drift = false;
@@ -260,7 +260,7 @@ export class World {
       else {
         const along = Math.sin(c.h) * c.tx + Math.cos(c.h) * c.tz >= 0 ? 1 : -1;
         const p = this.net.walk(c.edge, c.s, along, 13, (n, f) => this.net.straightest(n, f), -c.off * c.edge.hw);
-        const a = wrapAngle(Math.atan2(p.x - c.x, p.z - c.z) - c.h), v = Math.hypot(c.vx, c.vz);
+        const a = wrapAngle(Math.atan2(p.x - c.x, p.z - c.z) - c.h), v = hyp(c.vx, c.vz);
         i.steer = clamp(a * 2 - c.w * 0.2, -1, 1); i.throttle = v < c.v ? 0.6 : 0; i.brake = v > c.v + 4 ? 0.4 : 0;
       }
       this.drive(c, i, dt);
@@ -333,7 +333,7 @@ export class World {
   touch(P, c) {
     const dx = c.x - P.x, dz = c.z - P.z;
     if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return;
-    const rv = Math.hypot(c.vx - P.vx, c.vz - P.vz), m = c.mass, i = c.inertia;
+    const rv = hyp(c.vx - P.vx, c.vz - P.vz), m = c.mass, i = c.inertia;
     if (c.dead) { c.mass = Math.min(m, 1.4) * 0.16; c.inertia = i * 0.5; } // wrecks get ploughed aside, never pin the car
     const h = P.loop || c.loop ? null : collide(P, c);
     c.mass = m; c.inertia = i;
@@ -342,7 +342,7 @@ export class World {
       // Swing the tail or hit the nitro and it is the cop who gets shoved.
       const shove = (P.drift || P.boosting) && c.kind === 'cop' && !c.dead;
       if (shove && !(c.shoved > this.time)) {
-        const d = Math.hypot(dx, dz) || 1, k = (P.boosting ? 11 : 9) / Math.sqrt(c.mass), g = Math.sign(dx * Math.cos(P.h) - dz * Math.sin(P.h)) || 1;
+        const d = hyp(dx, dz) || 1, k = (P.boosting ? 11 : 9) / Math.sqrt(c.mass), g = Math.sign(dx * Math.cos(P.h) - dz * Math.sin(P.h)) || 1;
         c.shoved = this.time + 0.6; c.vx += (dx / d) * k; c.vz += (dz / d) * k; c.w += g * 3; c.hot = 3; c.wind = 0; c.parked = false;
         c.spin = Math.max(c.spin, c.type === 'boss' ? 0.3 : c.type === 'swat' ? 0.6 : 1.1); this.score += 50; this.events.push({ t: 'shove', x: c.x, y: c.y, z: c.z, c });
       }
@@ -357,14 +357,14 @@ export class World {
     }
     // Threading the needle refills nitro.
     if (c.touched > 0) { c.touched -= 0.02; return; }
-    if (rv > 11 && !c.dead && !c.nearT && !P.air && Math.hypot(dx, dz) < 3.7 && Math.abs(c.y - P.y) < 1.5) { c.nearT = 1.6; P.nitro = Math.min(P.nitroMax, P.nitro + 7); this.score += 50; this.stats.near++; this.events.push({ t: 'near', x: c.x, y: c.y, z: c.z }); }
+    if (rv > 11 && !c.dead && !c.nearT && !P.air && hyp(dx, dz) < 3.7 && Math.abs(c.y - P.y) < 1.5) { c.nearT = 1.6; P.nitro = Math.min(P.nitroMax, P.nitro + 7); this.score += 50; this.stats.near++; this.events.push({ t: 'near', x: c.x, y: c.y, z: c.z }); }
   }
 
   // Steering help: with the wheel let go, the car settles along the road ahead.
   guide() {
     const P = this.player, e = P.edge;
     if (!e || e.dead || P.inNode || P.loop || P.air) return 0;
-    const dir = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1, v = Math.hypot(P.vx, P.vz);
+    const dir = Math.sin(P.h) * P.tx + Math.cos(P.h) * P.tz >= 0 ? 1 : -1, v = hyp(P.vx, P.vz);
     const p = this.net.walk(e, P.s, dir, 4 + v * 0.3, (n, f) => this.net.straightest(n, f));
     const err = wrapAngle(Math.atan2(p.tx * p.dir, p.tz * p.dir) - P.h);
     if (Math.abs(err) > 0.75) return 0;
@@ -391,7 +391,7 @@ export class World {
     P.top = BASE_TOP * P.topMul; P.power = 17 * P.accMul; P.grip = 1.08 * P.gripMul;
     if (P.iframe > 0) P.iframe -= dt;
     P.hp = Math.min(P.hpMax, P.hp + P.regen * dt);
-    const v = Math.hypot(P.vx, P.vz);
+    const v = hyp(P.vx, P.vz);
     P.burn = !this.over && input.nitro && P.nitro > 0.5 && !P.air && (P.burn || P.nitro > 6);
     if (P.kick > 0) P.kick -= dt;
     P.boosting = P.burn || (P.kick > 0 && !this.over);
@@ -408,7 +408,7 @@ export class World {
     }
     if (!wasLoop && P.loop) { this.stats.loops++; this.events.push({ t: 'loop' }); }
     if (!P.air && air > 0.5) { this.stats.air += air; P.nitro = Math.min(P.nitroMax, P.nitro + air * 14); this.score += Math.round(air * 100); this.events.push({ t: 'airtime', s: air }); }
-    this.miles += Math.hypot(P.x - ox, P.z - oz) * MILES;
+    this.miles += hyp(P.x - ox, P.z - oz) * MILES;
     this.score += v * dt * 0.4;
 
     // cops
@@ -420,7 +420,7 @@ export class World {
       if (c.nearT > 0) c.nearT = Math.max(0, c.nearT - dt);
       const i = copInput(c, this, dt);
       this.drive(c, i, dt);
-      const d = (c.pd = Math.hypot(c.x - P.x, c.z - P.z));
+      const d = (c.pd = hyp(c.x - P.x, c.z - P.z));
       if (c.dead) { c.life -= dt; if (c.life <= 0) { this.events.push({ t: 'gone', x: c.x, y: c.y, z: c.z }); this.cops.splice(q, 1); continue; } }
       else if (d < 8.5 && !c.parked && c.stall <= 0 && Math.abs(c.y - P.y) < 2) crowd++;
       if (d > 235 || (d > 150 && (c.parked || (c.age > 12 && !c.los && c.type !== 'boss'))) || !c.edge || c.edge.dead) this.cops.splice(q, 1);

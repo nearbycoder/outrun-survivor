@@ -33,7 +33,7 @@ export class Stage {
     this.head = new THREE.SpotLight('#ffe2b0', 0, 62, 0.5, 0.65, 1.1); this.scene.add(this.head, this.head.target);
     this.flash = new THREE.PointLight('#ff9a4a', 0, 38, 1.5); this.scene.add(this.flash);
     this.scene.environment = this.env();
-    this.set = { gfx: 'auto' }; this.auto = autoStart(r); this.look = new THREE.Vector3(); this.off = new THREE.Vector2(); this.shake = 0; this.zoom = 1; this.span = 64; this.focus = null;
+    this.set = { gfx: 'auto' }; this.auto = this.best = autoStart(r); this.look = new THREE.Vector3(); this.off = new THREE.Vector2(); this.shake = 0; this.zoom = 1; this.span = 64; this.focus = null;
     this.post = new Post(r, this.scene, this.cam); this.bloom = this.post.bloom; this.rain = new Rain(this.scene);
     this.apply(); addEventListener('resize', () => this.resize());
   }
@@ -55,6 +55,9 @@ export class Stage {
   }
   // Auto quality: give up the most expensive things first.
   slower() { if (this.set.gfx !== 'auto' || this.auto >= AUTO_LAST) return false; this.auto++; this.apply(); return true; }
+  faster() { if (this.set.gfx !== 'auto' || this.auto <= this.best) return false; this.auto--; this.apply(); return true; }
+  // Compile every shader the run can need while the loading screen is up.
+  async warm() { const r = this.renderer; r.setRenderTarget(this.post.a); const p = r.compileAsync(this.scene, this.cam); r.setRenderTarget(null); await Promise.race([p, new Promise((k) => setTimeout(k, 6000))]); }
   resize() {
     const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75) * this.q.res;
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.post.size(w * dpr, h * dpr);

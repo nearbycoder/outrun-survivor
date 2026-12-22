@@ -5,8 +5,10 @@ import { buildHero, buildCop, buildCiv, buildHeli, BARS, canvasTex } from './car
 import { DRIFT } from '../sim/world.js';
 import { loopFrame } from '../sim/roads.js';
 import { ZERO } from './fx.js';
+import { loopParts } from './scenery.js';
 import { clamp, wrapAngle } from '../sim/rng.js';
 
+const at0A = { x: 0, y: 0, z: 0 };
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(1, 1, 1), Cc = new THREE.Color();
 const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), PV = new THREE.Vector3();
 function carMatrix(c, out) {
@@ -63,6 +65,14 @@ export class Views {
     this.humpMat = std('#fff', { map: ch, emissive: '#ffffff', emissiveMap: ch, emissiveIntensity: 0.25, side: THREE.DoubleSide });
   }
   setPaint(p, s) { if (this.hero) this.scene.remove(this.hero); this.hero = buildHero(p, s); this.scene.add(this.hero); }
+  // One hidden copy of everything that only turns up mid-run, so its shaders are
+  // compiled with the rest.
+  warm() {
+    if (this.warmed) return; const g = (this.warmed = new THREE.Group()), at0 = { x: 0, y: 0, z: 0, h: 0, r: 4, w: 4, t: 0, T: 1, life: 1, tx: 0, tz: 1, hx: 0, hy: 0, hz: 0, a: at0A, b: at0A };
+    for (const k in ITEM) g.add(ITEM[k]()); for (const k in GADGET) for (const n of [1, 6]) g.add(GADGET[k](at0, { owned: { oil: n, decoy: n } }));
+    g.add(buildHeli(), new THREE.Mesh(this.humpGeo, this.humpMat), new THREE.Mesh(oilGeos[0], new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })), new THREE.Mesh(oilGeos[0], new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false })), ...loopParts());
+    g.traverse((o) => { o.castShadow = o.receiveShadow = o.castShadow || o.receiveShadow; }); g.visible = false; this.scene.add(g);
+  }
   reset() { for (const m of [this.items, this.gad, this.humps, this.bombs]) { for (const o of m.values()) this.scene.remove(o); m.clear(); } if (this.heli) { this.scene.remove(this.heli); this.heli = null; } this.fx.trail.clear(); }
 
   sync(map, list, make, key = (x) => x) {

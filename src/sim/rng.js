@@ -32,3 +32,7 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const mod = (a, n) => ((a % n) + n) % n;
 export const wrapAngle = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
+
+// Math.hypot allocates and is slow in V8; these run thousands of times a frame.
+export const hyp = (x, y) => Math.sqrt(x * x + y * y);
+export const hyp3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);

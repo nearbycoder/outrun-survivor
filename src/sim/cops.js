@@ -1,4 +1,4 @@
-import { clamp, wrapAngle } from './rng.js';
+import { clamp, wrapAngle, hyp, hyp3 } from './rng.js';
 import { makeCar } from './vehicle.js';
 
 export const COPS = {
@@ -91,7 +91,7 @@ export function copInput(c, w, dt) {
   INP.steer = 0; INP.throttle = 0; INP.brake = 0; INP.drift = false; INP.boost = 1;
   for (const k of ['spin', 'stall', 'blind', 'tires', 'launched', 'grab', 'iframe', 'lunge', 'ram', 'hot']) if (c[k] > 0) c[k] -= dt;
   c.age += dt; c.lungeCool -= dt;
-  const v = Math.hypot(c.vx, c.vz), fwd = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
+  const v = hyp(c.vx, c.vz), fwd = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
   if (c.dead || c.stall > 0 || c.tumble) { INP.drift = c.dead; return INP; }
   if (c.parked) {
     INP.brake = v > 0.5 ? 1 : 0;
@@ -103,8 +103,8 @@ export function copInput(c, w, dt) {
   if (c.launched > 0 && c.air) return INP;
 
   let T = P;
-  for (const g of w.gadgets) if (g.type === 'decoy' && (c.hot > 0 || c.pd < 48)) { const d = Math.hypot(g.x - c.x, g.z - c.z); if (d < g.r && Math.abs(g.y - c.y) < 4) { T = g; break; } }
-  const dx = T.x - c.x, dz = T.z - c.z, d = Math.hypot(dx, dz);
+  for (const g of w.gadgets) if (g.type === 'decoy' && (c.hot > 0 || c.pd < 48)) { const d = hyp(g.x - c.x, g.z - c.z); if (d < g.r && Math.abs(g.y - c.y) < 4) { T = g; break; } }
+  const dx = T.x - c.x, dz = T.z - c.z, d = hyp(dx, dz);
   c.dist = d;
   c.think -= dt;
   if (c.think <= 0) {
@@ -117,7 +117,7 @@ export function copInput(c, w, dt) {
     if (c.hot > 0) { c.think += 0.2; c.push *= 0.6; c.cap += 5; }
   }
   let tx, tz, want = 60;
-  const pv = Math.hypot(P.vx, P.vz);
+  const pv = hyp(P.vx, P.vz);
   if (c.los || !c.edge || c.edge.dead) {
     const lead = clamp(d / 45, 0, 0.7);
     tx = T.x + (T.vx || 0) * lead; tz = T.z + (T.vz || 0) * lead;

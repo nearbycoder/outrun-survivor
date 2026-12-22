@@ -1,5 +1,5 @@
 import { trapStats } from './upgrades.js';
-import { clamp } from './rng.js';
+import { clamp, hyp, hyp3 } from './rng.js';
 
 // Traps work on cops who are in the chase. Ones left behind do not farm points off screen.
 const inPlay = (c) => c.kind !== 'cop' || c.dead || c.hot > 0 || c.pd < 48;
@@ -14,7 +14,7 @@ export function fireTraps(w, dt) {
     if (t.cd > 0 || P.loop || P.air) continue;
     // Hold fire until there is someone to use it on.
     const need = { emp: t.st.r * 0.8, horn: t.st.r, cable: t.st.r }[id] || 75;
-    const near = w.cops.filter((c) => !c.dead && !c.parked && Math.hypot(c.x - P.x, c.z - P.z) < need).length;
+    const near = w.cops.filter((c) => !c.dead && !c.parked && hyp(c.x - P.x, c.z - P.z) < need).length;
     if (near < (id === 'cable' ? 2 : 1)) { t.cd = 0.15; continue; }
     t.cd = t.st.cd * P.cdMul;
     const area = P.areaMul, st = { ...t.st };
@@ -41,7 +41,7 @@ const FIRE = {
   horn: (w, st) => {
     const P = w.player;
     for (const c of w.cops) if (within(P, c, st.r + c.hl)) {
-      const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1, sd = dx * Math.cos(P.h) - dz * Math.sin(P.h), k = st.f / Math.sqrt(c.mass), g = Math.sign(sd) || 1;
+      const dx = c.x - P.x, dz = c.z - P.z, d = hyp(dx, dz) || 1, sd = dx * Math.cos(P.h) - dz * Math.sin(P.h), k = st.f / Math.sqrt(c.mass), g = Math.sign(sd) || 1;
       c.vx += (Math.cos(P.h) * g * 0.85 + (dx / d) * 0.35) * k; c.vz += (-Math.sin(P.h) * g * 0.85 + (dz / d) * 0.35) * k;
       c.w += g * (1.5 + w.rand() * 2); c.spin = Math.max(c.spin, 0.8); c.wind = 0; c.lunge = 0;
     }
@@ -51,7 +51,7 @@ const FIRE = {
     for (let q = 0; q < st.n && pool.length > 1; q++) {
       const a = pool.splice((w.rand() * pool.length) | 0, 1)[0];
       let bi = 0, bd = 1e9;
-      pool.forEach((c, i) => { const d = Math.hypot(c.x - a.x, c.z - a.z) + Math.abs(c.y - a.y) * 20; if (d < bd) { bd = d; bi = i; } });
+      pool.forEach((c, i) => { const d = hyp(c.x - a.x, c.z - a.z) + Math.abs(c.y - a.y) * 20; if (d < bd) { bd = d; bi = i; } });
       if (bd > 45) continue;
       const b = pool.splice(bi, 1)[0];
       a.grab = b.grab = 1.5;
@@ -63,14 +63,14 @@ const FIRE = {
 export function blast(w, x, y, z, r, f, hurt = 0) {
   w.events.push({ t: 'boom', x, y, z, r });
   for (const c of [...w.cops, ...w.traffic]) {
-    const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
+    const dx = c.x - x, dz = c.z - z, d = hyp(dx, dz);
     if (d > r + c.hl || Math.abs(c.y - y) > 5 || c.loop || !inPlay(c)) continue;
     const k = (f * clamp(1.25 - d / (r + 2), 0.35, 1)) / Math.sqrt(c.mass), u = d > 0.3 ? [dx / d, dz / d] : [1, 0];
     c.vx += u[0] * k; c.vz += u[1] * k; c.vy = Math.max(c.vy, k * 0.42); c.air = true; c.w += (w.rand() - 0.5) * 9; c.rollV += (w.rand() - 0.5) * k * 0.35;
     c.launched = 1.5; c.wind = 0; c.parked = false; c.spin = Math.max(c.spin || 0, 1.3);
   }
   if (hurt) {
-    const P = w.player, d = Math.hypot(P.x - x, P.z - z);
+    const P = w.player, d = hyp(P.x - x, P.z - z);
     if (d < r && Math.abs(P.y - y) < 4 && !P.loop) { w.hurt(hurt * (1.2 - d / r), 'bomb'); const k = 9 * (1 - d / r); P.vx += ((P.x - x) / (d || 1)) * k; P.vz += ((P.z - z) / (d || 1)) * k; }
   }
 }
@@ -106,11 +106,11 @@ export function updateGadgets(w, dt) {
       if (hit) { gone = true; blast(w, g.x, g.y, g.z, g.r, g.f); }
     } else if (g.type === 'magnet') {
       for (const c of w.cops) if (inPlay(c) && !c.loop && within(g, c, g.r)) {
-        const dx = g.x - c.x, dz = g.z - c.z, d = Math.max(2.5, Math.hypot(dx, dz)), k = g.f * (c.type === 'boss' ? 0.3 : 1);
+        const dx = g.x - c.x, dz = g.z - c.z, d = Math.max(2.5, hyp(dx, dz)), k = g.f * (c.type === 'boss' ? 0.3 : 1);
         c.vx += (dx / d) * k * dt - c.vx * 1.7 * dt; c.vz += (dz / d) * k * dt - c.vz * 1.7 * dt; c.grab = 0.3; c.wind = 0;
       }
     } else if (g.type === 'cable') {
-      const { a, b } = g, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, k = 62 * dt;
+      const { a, b } = g, dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || 1, k = 62 * dt;
       if (a.dead || b.dead || d > 70) gone = true;
       else {
         const m = a.mass + b.mass;

@@ -55,6 +55,11 @@ export class FX {
     this.DN = 260; this.d = []; this.di = 0; const dg = new THREE.BoxGeometry(1, 1, 1);
     this.dm = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.4 }), this.DN); this.dm.frustumCulled = false; this.dm.castShadow = true; scene.add(this.dm);
     for (let i = 0; i < this.DN; i++) { this.d.push({ life: 0 }); this.dm.setMatrixAt(i, ZERO); this.dm.setColorAt(i, new THREE.Color(1, 1, 1)); }
+    // scorch marks left by explosions
+    this.SC = 48; this.sc = 0; this.scT = new Float32Array(this.SC); this.scM = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 v; varying float s, k; void main(){ v = uv * 2.0 - 1.0; s = fract(float(gl_InstanceID) * 0.618) * 40.0; k = instanceColor.r; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 v; varying float s, k; ${FBM} void main(){ float r = length(v); if (r > 1.0) discard; float a = atan(v.y, v.x), n = fb(v * 2.6 + s), ray = vn(vec2(a * 3.2 + s, 1.7)); float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.7 + (ray - 0.5) * 0.45 * r); gl_FragColor = vec4(vec3(0.010, 0.009, 0.010), d * 0.78 * k); }` }), this.SC);
+    this.scM.frustumCulled = false; this.scM.renderOrder = 1; for (let i = 0; i < this.SC; i++) { this.scM.setMatrixAt(i, ZERO); this.scM.setColorAt(i, new THREE.Color(0, 0, 0)); } scene.add(this.scM);
     // expanding rings
     this.rings = []; const rg = new THREE.RingGeometry(0.945, 1, 72).rotateX(-Math.PI / 2);
     for (let i = 0; i < 18; i++) { const q = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ transparent: true, ...ADD, depthWrite: false, side: THREE.DoubleSide })); q.visible = false; q.renderOrder = 4; scene.add(q); this.rings.push({ m: q, t: 1, T: 1, r: 1 }); }
@@ -62,6 +67,7 @@ export class FX {
   ring(x, y, z, r, color, T = 0.5) { const q = this.rings.find((k) => k.t >= k.T) || this.rings[0]; q.t = 0; q.T = T; q.r = r; q.c = new THREE.Color(color).multiplyScalar(2.4); q.m.position.set(x, y + 0.25, z); q.m.visible = true; }
   sparks(x, y, z, n, v = 9, c = [3.4, 1.7, 0.6]) { n *= this.k; for (let i = 0; i < n; i++) this.spark.add(x, y, z, R(v), Math.random() * v * 0.7, R(v), 0.25 + Math.random() * 0.4, 0.32, 0.1, 1, ...c, 16); }
   puff(x, y, z, s, a = 0.4, g = 0.55, life = 0.9, vx = 0, vz = 0) { this.smoke.add(x + R(0.3), y, z + R(0.3), vx + R(0.9), 0.7 + Math.random(), vz + R(0.9), life * (0.7 + Math.random() * 0.6), s * 0.5, s * 2, a, g, g, g * 1.03); }
+  scorch(x, y, z, r) { const i = this.sc; this.sc = (i + 1) % this.SC; this.scT[i] = 1; M.makeRotationY(Math.random() * 6.28).scale(V.set(r, 1, r)).setPosition(x, y + 0.085, z); this.scM.setMatrixAt(i, M); this.scM.instanceMatrix.needsUpdate = true; }
   explode(x, y, z, s = 1) {
     for (let i = 0; i < 15 * s * this.k; i++) { const a = Math.random() * 6.28, v = Math.random() * 10 * s; this.fire.add(x, y + 0.6, z, Math.cos(a) * v, 2 + Math.random() * 9 * s, Math.sin(a) * v, 0.4 + Math.random() * 0.55, 2.6 * s, 5.6 * s, 1, 1.05, 1.05, 1.05, 1); }
     for (let i = 0; i < 14 * s * this.k; i++) { const a = Math.random() * 6.28, v = 2 + Math.random() * 7; this.smoke.add(x, y + 1, z, Math.cos(a) * v, 2 + Math.random() * 5, Math.sin(a) * v, 1 + Math.random() * 1.3, 2 * s, 6 * s, 0.6, 0.13, 0.12, 0.12); }
@@ -87,7 +93,7 @@ export class FX {
       if (o.y < o.y0 + 0.08) { o.y = o.y0 + 0.08; o.vy *= -0.38; o.vx *= 0.6; o.vz *= 0.6; o.wx *= 0.5; o.wy *= 0.5; o.wz *= 0.5; }
       const s = Math.min(1, o.life * 2); M.compose(V.set(o.x, o.y, o.z), Q.setFromEuler(E3.set(o.rx, o.ry, o.rz)), S.set(o.sx * s, o.sy * s, o.sz * s)); this.dm.setMatrixAt(o.i, o.life > 0 ? M : ZERO); this.dm.instanceMatrix.needsUpdate = true;
     }
-    this.fade = (this.fade || 0) + dt; if (this.fade > 0.25) { const f = Math.exp(-this.fade * 0.09); for (let i = 0; i < this.skA.length; i++) this.skA[i] *= f; this.fade = 0; this.dirty = true; }
+    this.fade = (this.fade || 0) + dt; if (this.fade > 0.25) { for (let i = 0; i < this.SC; i++) { this.scT[i] = Math.max(0, this.scT[i] - this.fade / 24); this.scM.setColorAt(i, COL.setScalar(Math.min(1, this.scT[i] * 2.5))); } this.scM.instanceColor.needsUpdate = true; const f = Math.exp(-this.fade * 0.09); for (let i = 0; i < this.skA.length; i++) this.skA[i] *= f; this.fade = 0; this.dirty = true; }
     if (this.dirty) { this.skG.attributes.position.needsUpdate = this.skG.attributes.a.needsUpdate = true; this.dirty = false; }
   }
 }

@@ -46,7 +46,7 @@ export class Chase {
     };
     strip([-HW, 0, HW], 0, roadMat, { aR: (l, z) => [l, z, HW, 1], aE: () => [99] });
     const [ca, cb] = kind === 'city' ? [C('#6d6863'), C('#5f5b58')] : kind === 'coast' ? PAL.south : PAL[kind], tint = (l, z) => { const u = (z - z0) / CH, k = lerp(hash(Math.round(l), i, 5), hash(Math.round(l), i + 1, 5), u); /* matches the next tile at the seam */ return ca.map((v, q) => lerp(v, cb[q], k)); };
-    strip([-150, -70, -42, -30, -20, -HW + 0.2, HW - 0.2, 30, 60, 150], -0.06, groundMat, { color: (l, z) => (kind === 'coast' && l < -18 && l > -40 ? C('#d3b98a') : tint(l, z)), aW: (l) => [kind === 'coast' ? clamp((-l - 20) / 24, 0, 1) : 0] });
+    strip([-150, -70, -42, -30, -20, -HW + 0.2, HW - 0.2, 30, 60, 150], -0.06, groundMat, { color: (l, z) => (kind === 'coast' && l < -18 && l > -40 ? C('#d3b98a') : tint(l, z)), aW: (l) => [kind === 'coast' ? clamp((-l - 20) / 24, 0, 1) : 0, kind === 'city' ? 1 : 0, 0] });
     const B = new Batch(), conc = [0.52, 0.5, 0.48];
     for (const s of [-1, 1]) for (let q = 0; q < N; q++) { const z = z0 + ((q + 0.5) / N) * CH, [x, zz] = at(z, s * (HW + 0.1)); B.box(x, 0, zz, 0.5, 0.85, CH / N + 0.12, TH(z), q % 2 ? conc : conc.map((v) => v * 1.07)); B.box(x, 0.85, zz, 0.16, 0.16, 0.16, 0, [1, 0.62, 0.25], q % 3 ? 0 : 3.4); }
     { const s = i & 1 ? 1 : -1, z = z0 + 14, [x, zz] = at(z, s * (HW + 1)), [px, pz] = at(z, s * (HW - 2)); B.add(T.lamp, x, 0, zz, 1.15, s > 0 ? Math.PI : 0); const m = new THREE.Mesh(POOL, poolMat); m.userData.keep = true; m.position.set(px, 0.09, pz); m.renderOrder = 2; g.add(m); }

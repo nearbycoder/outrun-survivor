@@ -4,7 +4,7 @@
 //
 // Conventions: forward f = (sin h, cos h); side s = (cos h, -sin h); positive
 // steer and positive yaw rate w both turn toward s.
-import { clamp, wrapAngle } from './rng.js';
+import { clamp, wrapAngle, hyp, hyp3 } from './rng.js';
 import { loopFrame, LOOP_R, LOOP_LANE, FUNNEL } from './roads.js';
 
 // Tyre grip and gravity are scaled together (~3 g) to suit this map's scale:
@@ -81,7 +81,7 @@ export function stepCar(c, inp, dt, net, events) {
     c.w *= Math.exp(-0.25 * dt); c.slip = 0;
     if (c.tumble && !c.air) {
       // Sliding on doors or roof.
-      const v = Math.hypot(vf, vl), k = v > 0.01 ? Math.max(0, v - 15 * dt) / v : 0;
+      const v = hyp(vf, vl), k = v > 0.01 ? Math.max(0, v - 15 * dt) / v : 0;
       vf *= k; vl *= k; c.w *= Math.exp(-2.2 * dt);
       const rest = Math.round(c.roll / Math.PI) * Math.PI;
       c.rollV += (rest - c.roll) * 60 * dt; c.rollV *= Math.exp(-6 * dt);
@@ -101,7 +101,7 @@ export function stepCar(c, inp, dt, net, events) {
 // which way and how long for the exit boost.
 const HV = { f: 0, l: 0 };
 function stepHero(c, inp, dt, vf, vl) {
-  const mu = c.grip * GRAV, boost = inp.boost || 1, top = c.top * boost, v = Math.hypot(vf, vl), steer = inp.steer;
+  const mu = c.grip * GRAV, boost = inp.boost || 1, top = c.top * boost, v = hyp(vf, vl), steer = inp.steer;
   const beta = v > 3 ? -Math.atan2(vl, vf) : 0; // how far the nose leads the direction of travel
   let ax = inp.throttle * c.power * boost * clamp(1.08 - (vf / top) ** 2, -0.6, 1), ay;
   if (vf > top) ax = -Math.min(8, (vf - top) * 1.2);

@@ -72,6 +72,11 @@ float ln(float x, float w){ float a = fwidth(x) * 0.8; return 1.0 - smoothstep(w
       if (ty < 0.5 && vE > 18.4 && vE < 21.6 && abs(lat) < hw - 1.6) { float cw = abs(fract(lat / 1.7 + 0.25) - 0.5) * 2.0, ca = fwidth(lat / 1.7) * 2.0; mk = max(mk, smoothstep(0.5 - ca, 0.5 + ca, cw) * 0.85); }
       if (ty > 1.5) { float ch = fract((al + abs(lat) * 0.9) / 16.0); mk = max(mk, step(ch, 0.075) * step(abs(lat), 2.6)); }
     }
+    if (ty > 2.5) { // junction: tyre-worn arcs, dashed guide ring, hatched centre
+      float f = lat / hw, ang = al / max(f, 0.02), px = fwidth(lat); asp *= 1.0 - 0.20 * smoothstep(0.16, 0.0, abs(f - 0.52 + (n1 - 0.5) * 0.10)) - 0.10 * smoothstep(0.1, 0.0, abs(f - 0.33));
+      mk = ln(lat - hw * 0.74, 0.13) * step(fract(ang * 6.366), 0.5); float isl = hw * 0.17;
+      yl = max(ln(lat - isl, 0.14), smoothstep(isl - 0.3 + px, isl - 0.3, lat) * smoothstep(0.42, 0.42 + fwidth((wp.x + wp.y) * 0.55) * 1.5, abs(fract((wp.x + wp.y) * 0.55) - 0.5) * 2.0) * 0.8);
+    }
     diffuseColor.rgb = mix(asp, vec3(0.74,0.72,0.66), mk * wear);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80,0.50,0.08), yl * wear);
     { float pud = smoothstep(0.36, 0.72, n1 * 0.55 + vnoise(wp * 0.09 + 3.0) * 0.45 + n2 * 0.08); gSh = uWet * (0.45 + 0.55 * pud); diffuseColor.rgb *= 1.0 - 0.42 * gSh; }`,
@@ -80,12 +85,23 @@ float ln(float x, float w){ float a = fwidth(x) * 0.8; return 1.0 - smoothstep(w
 });
 export const groundMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), {
   key: 'ground', fade: false,
-  vert: 'attribute float aW; varying float vW;', vmain: 'vW = aW;', frag: 'varying float vW;',
+  vert: 'attribute vec3 aW; varying vec3 vG3;', vmain: 'vG3 = aW;', frag: 'varying vec3 vG3;\n#define vW vG3.x\nvec2 tw(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }',
+  // aW = (water, city, farmland)
   color: `
-    { vec2 g = vWP.xz; float a = vnoise(g * 0.11), b = vnoise(g * 0.7), c = vnoise(g * 3.1);
-      float w = smoothstep(0.45, 0.6, vW + (a - 0.5) * 0.12);
-      float big = vnoise(g * 0.021), pat = smoothstep(0.5, 0.62, vnoise(g * 0.06) * 0.7 + b * 0.35);
-      diffuseColor.rgb *= mix((0.74 + 0.26 * a + 0.16 * b + 0.12 * c) * (0.86 + 0.3 * big) * (1.0 - 0.2 * pat), 1.0, w);
+    { vec2 g = vWP.xz; float a = vnoise(g * 0.11), b = vnoise(tw(g, 0.6) * 0.62), c = vnoise(tw(g, 1.1) * 2.7), d = vnoise(tw(g, 2.2) * 7.5);
+      float w = smoothstep(0.45, 0.6, vW + (a - 0.5) * 0.12), city = smoothstep(0.10, 0.34, vG3.y + (b - 0.5) * 0.10), big = vnoise(tw(g, 0.9) * 0.023);
+      vec3 wild = diffuseColor.rgb * (0.80 + 0.34 * big) * (0.80 + 0.22 * a + 0.16 * b);
+      wild *= 1.0 - 0.30 * smoothstep(0.50, 0.86, c * 0.55 + d * 0.45) + 0.16 * smoothstep(0.55, 0.9, d); // tufts and their lit tips
+      wild = mix(wild, wild * vec3(1.16, 1.06, 0.80), smoothstep(0.4, 0.8, vnoise(tw(g, 1.7) * 0.055)) * 0.6);
+      if (vG3.z > 0.02) { // ploughed fields: each has its own crop and direction
+        vec2 f = tw(g, 0.18) / vec2(58.0, 44.0), id = floor(f), e = abs(fract(f) - 0.5); float h = h21(id + 3.7), on = step(h, 0.62) * smoothstep(0.485, 0.47, max(e.x, e.y)) * smoothstep(0.05, 0.6, vG3.z);
+        float row = sin((h < 0.31 ? g.x : g.y) * 3.1 + b * 0.8) * 0.5 + 0.5; vec3 crop = h < 0.2 ? vec3(0.42, 0.33, 0.09) : h < 0.42 ? vec3(0.17, 0.25, 0.07) : vec3(0.26, 0.17, 0.10);
+        wild = mix(wild, crop * (0.62 + 0.5 * row) * (0.85 + 0.3 * a), on * 0.8);
+      }
+      // city blocks: poured slabs, seams, stains
+      vec2 s = g / 3.4, id = floor(s), e = abs(fract(s) - 0.5); float seam = smoothstep(0.5 - fwidth(s.x) - 0.012, 0.5, max(e.x, e.y)), tone = h21(id * 1.31 + 9.0), block = h21(floor(g / 27.2) + 5.0);
+      vec3 slab = mix(vec3(0.150, 0.146, 0.142), vec3(0.235, 0.222, 0.205), block) * (0.90 + 0.16 * tone) * (0.86 + 0.20 * b + 0.10 * d); slab *= 1.0 - 0.34 * seam - 0.22 * smoothstep(0.62, 0.9, a * 0.5 + b * 0.5);
+      diffuseColor.rgb = mix(mix(wild, slab, city), diffuseColor.rgb, w);
       vec2 q = vec2(g.x + g.y, (g.x - g.y) * 0.45) * 0.34; float wv = vnoise(q + vec2(uTime * 0.5, uTime * 0.1)) * vnoise(q * 1.9 - vec2(uTime * 0.2, uTime * 0.45));
       vec3 sea = mix(vec3(0.025,0.10,0.16), vec3(0.06,0.24,0.30), a) + vec3(0.12,0.16,0.17) * smoothstep(0.46, 0.62, wv);
       float foam = smoothstep(0.05, 0.0, abs(vW + (a - 0.5) * 0.12 - 0.5 + sin(uTime * 0.9 + a * 9.0) * 0.02));
@@ -99,7 +115,7 @@ export const groundMat = patch(new THREE.MeshStandardMaterial({ vertexColors: tr
   tail: '{ float w = smoothstep(0.52, 0.62, vW); gl_FragColor.a = 1.0 - max(w * 0.62, uWet * 0.12); }',
 });
 export const propMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, flatShading: false }), {
-  key: 'prop', vert: 'attribute float aG; varying float vG;', vmain: 'vG = aG;', frag: 'varying float vG;',
+  key: 'prop', vert: 'varying float vG;', vmain: 'vG = vColor.a * 8.0;', frag: 'varying float vG;', color: 'diffuseColor.a = 1.0;',
   emissive: 'totalEmissiveRadiance += vColor.rgb * vG * (vG > 3.0 ? 0.35 + 0.65 * uNight : uNight) ;',
 });
 export const decalMat = (map) => patch(new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'decal' });
