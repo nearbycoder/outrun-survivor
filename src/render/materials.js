@@ -92,7 +92,8 @@ export const groundMat = patch(new THREE.MeshStandardMaterial({ vertexColors: tr
       diffuseColor.rgb = mix(diffuseColor.rgb, sea, w) + foam * 0.35; }`,
   rough: '{ float w = smoothstep(0.5, 0.6, vW); roughnessFactor = mix(roughnessFactor, 0.16, w); }',
   norm: `{ float w = smoothstep(0.52, 0.62, vW); if (w > 0.0) { vec2 g = vWP.xz * 0.42, e = vec2(0.35, 0.0); float t = uTime * 0.55;
-      #define WV(q) (vnoise((q) + vec2(t, t * 0.3)) * 0.6 + vnoise((q) * 2.3 - vec2(t * 0.7, t)) * 0.4)
+      // each layer is turned so glints do not line up on the noise grid
+      #define WV(q) (vnoise(mat2(0.83, 0.56, -0.56, 0.83) * (q) + vec2(t, t * 0.3)) * 0.5 + vnoise(mat2(0.36, -0.93, 0.93, 0.36) * (q) * 1.9 - vec2(t * 0.7, t)) * 0.32 + vnoise(mat2(-0.62, 0.78, -0.78, -0.62) * (q) * 3.7 + vec2(t * 0.4, -t)) * 0.18)
       float h0 = WV(g); vec3 wn = normalize(vec3((h0 - WV(g + e.xy)) * 0.95, 1.0, (h0 - WV(g + e.yx)) * 0.95));
       normal = normalize(mix(normal, (viewMatrix * vec4(wn, 0.0)).xyz, w)); } }`,
   tail: '{ float w = smoothstep(0.52, 0.62, vW); gl_FragColor.a = 1.0 - max(w * 0.62, uWet * 0.12); }',

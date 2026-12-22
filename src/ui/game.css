@@ -84,6 +84,7 @@ select { background: #24382f; border: 0; border-radius: 6px; padding: 8px 10px 6
 @media (pointer: coarse) { .radio { right: auto; left: calc(18px + var(--sl)); bottom: calc(14px + var(--sb)); text-align: left; max-width: 44vw; padding: 7px 12px 5px; } .radio b { font-size: 15px; } .radio span { font-size: 12px; } .bc { bottom: auto; top: calc(92px + var(--st)); left: calc(18px + var(--sl)); transform: none; } .bars { width: 128px; } .speed b { font-size: 27px; } .speed { min-width: 48px; } .bust { top: 34%; } .combo { right: auto; left: calc(20px + var(--sl)); top: 52%; text-align: left; } }
 @media (pointer: coarse) and (max-width: 860px) { .traps { bottom: calc(214px + var(--sb)); grid-template-columns: repeat(5, 30px); } .toasts { top: calc(176px + var(--st)); } }
 @media (max-height: 620px) and (min-width: 700px) { .sign { padding: 20px 16px 14px; } .ic { width: 52px; height: 52px; padding: 9px; margin: 0 0 8px; } .sign b { font-size: 20px; } .sign p { font-size: 14px; } .title h1 { font-size: 64px; } .lede { margin: 12px 0; font-size: 15px; } .t-left .go { font-size: 22px; padding: 12px 40px 9px; } .paints { margin: 12px 0 8px; } .t-map canvas { height: 46vh; aspect-ratio: auto; } }
+@media (max-width: 560px) { .pausebtn { top: calc(92px + var(--st)); right: calc(126px + var(--sr)); } }
 @media (prefers-reduced-motion: reduce) { .toast, .sign, .combo, .overv { animation: none; } }
 body:has(.screen:not([hidden])) .toasts, body:has(.choose) .combo { opacity: 0; }
 .embed .toasts, .embed .floats, .embed .vig, .embed .touch { display: none; }
